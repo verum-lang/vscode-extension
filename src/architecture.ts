@@ -26,10 +26,13 @@ export class ArchitectureProvider implements vscode.TreeDataProvider<AnalysisIte
         this.subscriptions.push(
             vscode.window.onDidChangeActiveTextEditor(() => this.refresh()),
             vscode.workspace.onDidChangeTextDocument(event => {
-                if (event.document === vscode.window.activeTextEditor?.document) { this.refresh(true); }
+                if (event.document.languageId === 'verum') { this.refresh(true); }
             }),
             vscode.workspace.onDidCloseTextDocument(() => this.refresh()),
         );
+        const watcher = vscode.workspace.createFileSystemWatcher('**/*.{vr,toml}');
+        this.subscriptions.push(watcher, watcher.onDidChange(() => this.refresh(true)),
+            watcher.onDidCreate(() => this.refresh(true)), watcher.onDidDelete(() => this.refresh(true)));
         this.refresh();
     }
 
@@ -67,7 +70,7 @@ export class ArchitectureProvider implements vscode.TreeDataProvider<AnalysisIte
             const result = await client.sendRequest<unknown>('verum/documentSnapshot', { textDocument: { uri }, version }, request.token);
             if (this.disposed || generation !== this.generation || document.isClosed || document.version !== version) { return; }
             this.snapshot = documentSnapshot(result, uri, version, source);
-            this.view.message = `${this.snapshot.analysis_scope} · revision ${version} · ${this.snapshot.source_hash.slice(0, 12)}\nDeclaration analysis; not proof of implementation correctness.`;
+            this.view.message = `${this.snapshot.analysis_scope} · revision ${version} · ${this.snapshot.source_hash.slice(0, 12)}${this.snapshot.project_revision ? ` · project ${this.snapshot.project_revision.slice(0, 12)}` : ''}\nDeclaration analysis; not proof of implementation correctness.`;
             this.changed.fire();
         } catch (error) {
             if (this.disposed || generation !== this.generation || request.token.isCancellationRequested) { return; }
@@ -90,13 +93,18 @@ export class ArchitectureProvider implements vscode.TreeDataProvider<AnalysisIte
         const declarations = snapshot.declarations.map(declaration => {
             const children = declaration.requirements.map(requirement => new AnalysisItem(requirement.source, [], uri, location(requirement.range)));
             const item = new AnalysisItem(declaration.name, children, uri, location(declaration.selection_range));
-            item.description = declaration.kind;
+            item.description = declaration.type_display || declaration.kind;
             item.tooltip = `${declaration.kind} ${declaration.name}\n${declaration.id}`;
             return item;
         });
         return [
             new AnalysisItem(`Declarations (${declarations.length})`, declarations),
             new AnalysisItem(`Imports (${snapshot.mounts.length})`, snapshot.mounts.map(mount => new AnalysisItem(mount.source, [], uri, location(mount.range)))),
+            new AnalysisItem(`Resolved imports (${snapshot.bindings?.length ?? 0})`, (snapshot.bindings ?? []).map(binding => {
+                const item = new AnalysisItem(binding.name, [], vscode.Uri.parse(binding.definition.uri), location(binding.definition.range));
+                item.description = binding.type_display;
+                return item;
+            })),
             new AnalysisItem(`Diagnostics (${snapshot.diagnostics.length})`, snapshot.diagnostics.map(diagnostic => new AnalysisItem(diagnostic.message, [], uri, location(diagnostic.range)))),
         ];
     }

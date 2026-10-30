@@ -18,13 +18,14 @@ export class TreeItem {
 export const TreeItemCollapsibleState = { None: 0, Collapsed: 1 };
 export class Range { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) {} }
 export const Uri = { parse: (value: string) => ({ toString: () => value, scheme: 'file' }) };
-export const events = { active: new EventEmitter<void>(), change: new EventEmitter<{ document: unknown }>(), close: new EventEmitter<void>() };
+export const events = { active: new EventEmitter<void>(), change: new EventEmitter<{ document: unknown }>(), close: new EventEmitter<void>(), disk: new EventEmitter<void>() };
 export const views: { message?: string; dispose: () => void }[] = [];
 export const window: { activeTextEditor?: { document: unknown }; onDidChangeActiveTextEditor: typeof events.active.event; createTreeView: () => typeof views[number] } = {
     onDidChangeActiveTextEditor: events.active.event,
     createTreeView() { const view = { message: '', dispose() {} }; views.push(view); return view; },
 };
 export const workspace = {
+    createFileSystemWatcher: () => ({ dispose() {}, onDidChange: events.disk.event, onDidCreate: new EventEmitter<void>().event, onDidDelete: new EventEmitter<void>().event }),
     onDidChangeTextDocument: events.change.event,
     onDidCloseTextDocument: events.close.event,
     getConfiguration: () => ({ get: (_name: string, fallback: unknown) => fallback }),

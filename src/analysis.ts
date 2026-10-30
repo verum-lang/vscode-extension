@@ -1,15 +1,17 @@
 import { createHash } from 'node:crypto';
-import type { Diagnostic, Range } from 'vscode-languageclient/node';
+import type { Diagnostic, Range, Location } from 'vscode-languageclient/node';
 
 export interface Requirement { source: string; range: Range }
 export interface Declaration {
     id: string; name: string; kind: string; range: Range;
-    selection_range: Range; requirements: Requirement[];
+    type_display?: string | null; selection_range: Range; requirements: Requirement[];
 }
 export interface DocumentSnapshot {
     schema: 'verum-document-analysis/1';
     uri: string; version: number; source_hash: string; parsed: boolean;
     analysis_scope: string; diagnostics: (Omit<Diagnostic, 'message'> & { message: string })[];
+    project_revision?: string | null;
+    bindings?: { name: string; type_display: string; definition: Location }[];
     declarations: Declaration[]; mounts: Requirement[];
 }
 
@@ -36,12 +38,16 @@ export function documentSnapshot(value: unknown, uri: string, version: number, s
         value.source_hash !== createHash('sha256').update(source).digest('hex')) {
         throw new Error('The language server returned an incompatible or stale source revision.');
     }
-    if (typeof value.parsed !== 'boolean' || typeof value.analysis_scope !== 'string' ||
+    if (((value.project_revision !== null && value.project_revision !== undefined) && (typeof value.project_revision !== 'string' || !/^[0-9a-f]{64}$/.test(value.project_revision))) ||
+        (value.bindings !== undefined && (!Array.isArray(value.bindings) || !value.bindings.every(b =>
+            record(b) && typeof b.name === 'string' && typeof b.type_display === 'string' && record(b.definition) &&
+            typeof b.definition.uri === 'string' && b.definition.uri.startsWith('file:') && range(b.definition.range)))) ||
+        typeof value.parsed !== 'boolean' || typeof value.analysis_scope !== 'string' ||
         !Array.isArray(value.diagnostics) || !value.diagnostics.every(d => record(d) && typeof d.message === 'string' && range(d.range)) ||
         !Array.isArray(value.mounts) || !value.mounts.every(requirement) ||
         !Array.isArray(value.declarations) || !value.declarations.every(d =>
             record(d) && typeof d.id === 'string' && typeof d.name === 'string' &&
-            typeof d.kind === 'string' && range(d.range) && range(d.selection_range) &&
+            typeof d.kind === 'string' && ((d.type_display === null || d.type_display === undefined) || typeof d.type_display === 'string') && range(d.range) && range(d.selection_range) &&
             Array.isArray(d.requirements) && d.requirements.every(requirement))) {
         throw new Error('The language server returned an invalid analysis receipt.');
     }

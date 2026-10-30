@@ -34,6 +34,21 @@ describe('Architecture view request lifecycle', () => {
         expect(views[0].message).toContain('revision 2');
     });
 
+    it('invalidates an unchanged consumer when another Verum buffer changes', async () => {
+        const doc = document(); window.activeTextEditor = { document: doc };
+        const pending = deferred<unknown>();
+        const sendRequest = vi.fn().mockReturnValueOnce(pending.promise).mockImplementationOnce(async () => receipt(doc, 'current'));
+        provider = new ArchitectureProvider(() => ({ isRunning: () => true, sendRequest }) as unknown as LanguageClient);
+        await vi.advanceTimersByTimeAsync(0);
+        events.change.fire({ document: { ...document(), uri: { scheme: 'file', toString: () => 'file:///dependency.vr' } } });
+        await vi.advanceTimersByTimeAsync(200);
+        pending.resolve(receipt(doc, 'stale')); await vi.advanceTimersByTimeAsync(0);
+        expect(provider.getChildren()[0].children[0].label).toBe('current');
+        expect(sendRequest).toHaveBeenCalledTimes(2);
+        events.disk.fire(); await vi.advanceTimersByTimeAsync(200);
+        expect(sendRequest).toHaveBeenCalledTimes(3);
+    });
+
     it('does not publish results after disposal', async () => {
         const doc = document(); window.activeTextEditor = { document: doc };
         const pending = deferred<unknown>();

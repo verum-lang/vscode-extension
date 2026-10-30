@@ -21,6 +21,7 @@ describe('the shared source-bound analysis contract', () => {
     });
     it.each([
         { version: 8 }, { uri: 'file:///other.vr' }, { source_hash: '0'.repeat(64) },
+        { project_revision: 'bad' }, { bindings: [{ name: 'oops' }] },
         { schema: 'verum-document-analysis/2' }, { declarations: null },
         { diagnostics: [{ message: 'bad', range: { start: { line: -1, character: 0 }, end: { line: 0, character: 1 } } }] },
     ])('refuses mismatched or malformed receipts: %j', changes => {

@@ -204,7 +204,7 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ scheme: 'file', language: 'verum' }],
         synchronize: {
-            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.vr'),
+            fileEvents: vscode.workspace.createFileSystemWatcher('**/*.{vr,toml}'),
         },
         outputChannel,
         traceOutputChannel: outputChannel,
