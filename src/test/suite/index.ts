@@ -1,5 +1,6 @@
 import * as path from 'path';
-import * as glob from 'glob';
+import { pathToFileURL } from 'node:url';
+import { readdir } from 'node:fs/promises';
 
 // Simple test runner for VS Code integration tests (vitest-style syntax)
 interface TestCase {
@@ -147,6 +148,7 @@ async function runSuites(): Promise<{ passed: number; failed: number }> {
                 await suite.afterAll();
             } catch (err) {
                 console.error(`    afterAll failed: ${err}`);
+                failed++;
             }
         }
     }
@@ -158,16 +160,17 @@ export async function run(): Promise<void> {
     const testsRoot = path.resolve(__dirname, '.');
 
     // Import all test files
-    const files = await glob.glob('**/**.test.js', { cwd: testsRoot });
+    const files = (await readdir(testsRoot)).filter(file => file.endsWith('.test.js')).sort();
 
     for (const f of files) {
-        await import(path.resolve(testsRoot, f));
+        await import(pathToFileURL(path.resolve(testsRoot, f)).href);
     }
 
     console.log('\nRunning VS Code Extension Tests\n');
 
     const { passed, failed } = await runSuites();
 
+    if (passed + failed === 0) { throw new Error('No integration tests discovered.'); }
     console.log(`\n  ${passed} passing`);
     if (failed > 0) {
         console.log(`  ${failed} failing`);

@@ -24,7 +24,7 @@ export class DashboardWebviewProvider implements vscode.WebviewViewProvider {
         webviewView.webview.options = {
             enableScripts: true,
             localResourceRoots: [
-                vscode.Uri.joinPath(this._extensionUri, 'src', 'webview')
+                vscode.Uri.joinPath(this._extensionUri, 'media')
             ]
         };
 
@@ -62,7 +62,7 @@ export class DashboardWebviewProvider implements vscode.WebviewViewProvider {
     private _getHtmlForWebview(webview: vscode.Webview): string {
         // Get URIs for CSS and HTML
         const styleUri = webview.asWebviewUri(
-            vscode.Uri.joinPath(this._extensionUri, 'src', 'webview', 'dashboard.css')
+            vscode.Uri.joinPath(this._extensionUri, 'media', 'dashboard.css')
         );
 
         const nonce = getNonce();
@@ -384,43 +384,7 @@ export class DashboardWebviewProvider implements vscode.WebviewViewProvider {
     }
 
     private async refresh() {
-        const editor = vscode.window.activeTextEditor;
-
-        if (!editor) {
-            vscode.window.showWarningMessage('No active editor');
-            return;
-        }
-
-        // Show progress
-        await vscode.window.withProgress({
-            location: vscode.ProgressLocation.Notification,
-            title: 'Running Verum profiler...',
-            cancellable: false
-        }, async (_progress) => {
-            try {
-                // Create terminal and run profiling command
-                const terminal = vscode.window.createTerminal({
-                    name: 'Verum Profile',
-                    hideFromUser: true
-                });
-
-                const uri = editor.document.uri;
-                terminal.sendText(`verum profile --all --export=json ${uri.fsPath}`);
-
-                // In production, use LSP request instead:
-                // const result = await client.sendRequest('verum/getProfile', {
-                //     textDocument: { uri: uri.toString() }
-                // });
-                // this.updateProfile(result);
-
-                // For now, show informational message
-                vscode.window.showInformationMessage(
-                    'Profile command sent. Results will appear when profiling completes.'
-                );
-            } catch (error) {
-                vscode.window.showErrorMessage(`Profiling failed: ${error}`);
-            }
-        });
+        await vscode.commands.executeCommand('verum.profileCurrentFile');
     }
 
     private async navigateToHotSpot(hotspot: { location: string }) {
@@ -460,7 +424,6 @@ export class DashboardWebviewProvider implements vscode.WebviewViewProvider {
         const uri = await vscode.window.showSaveDialog({
             defaultUri: vscode.Uri.file('verum-profile.json'),
             filters: {
-                // eslint-disable-next-line @typescript-eslint/naming-convention
                 'JSON': ['json']
             }
         });

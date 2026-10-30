@@ -10,10 +10,9 @@ import {
     State,
 } from 'vscode-languageclient/node';
 
-import { RefinementValidator } from './refinementValidator';
-import { VerumCodeActionProvider } from './codeActionProvider';
-import { RefinementInlayHintsProvider } from './inlayHintsProvider';
 import { DashboardWebviewProvider, ProfileData } from './dashboardWebview';
+import { refinementJudgment } from './analysis';
+import { ArchitectureProvider } from './architecture';
 import { VerumDebugConfigurationProvider, VerumDebugAdapterDescriptorFactory } from './debugAdapter';
 
 // ---------------------------------------------------------------------------
@@ -21,15 +20,16 @@ import { VerumDebugConfigurationProvider, VerumDebugAdapterDescriptorFactory } f
 // ---------------------------------------------------------------------------
 
 interface ValidateRefinementParams {
-    textDocument: TextDocumentIdentifier;
+    text_document: TextDocumentIdentifier;
     position: LSPPosition;
     mode?: 'quick' | 'thorough' | 'complete';
 }
 
 interface ValidateRefinementResult {
+    status: 'valid' | 'invalid' | 'unknown' | 'not_applicable';
     valid: boolean;
     diagnostics: RefinementDiagnostic[];
-    performanceMs: number;
+    performance_ms: number;
 }
 
 interface RefinementDiagnostic {
@@ -39,9 +39,9 @@ interface RefinementDiagnostic {
     source: string;
     message: string;
     counterexample?: CounterexampleData;
-    quickFixes?: QuickFix[];
-    validationTimeMs?: number;
-    smtSolver?: string;
+    quick_fixes?: QuickFix[];
+    validation_time_ms?: number;
+    smt_solver?: string;
 }
 
 interface CounterexampleData {
@@ -49,7 +49,7 @@ interface CounterexampleData {
     value: string;
     type: string;
     constraint: string;
-    violationReason: string;
+    violation_reason: string;
     trace?: ExecutionTrace[];
 }
 
@@ -75,24 +75,24 @@ interface TextEditLSP {
 }
 
 interface PromoteToCheckedParams {
-    textDocument: TextDocumentIdentifier;
+    text_document: TextDocumentIdentifier;
     range: LSPRange;
-    includeProof?: boolean;
+    include_proof?: boolean;
 }
 
 interface PromoteToCheckedResult {
     success: boolean;
     edits: TextEditLSP[];
-    proofComment?: string;
+    proof_comment?: string;
 }
 
 interface InferRefinementParams {
-    textDocument: TextDocumentIdentifier;
+    text_document: TextDocumentIdentifier;
     symbol: string;
 }
 
 interface InferRefinementResult {
-    inferredType: string;
+    inferred_type: string;
     confidence: 'high' | 'medium' | 'low';
     usages: CodeLocation[];
     edits: TextEditLSP[];
@@ -108,44 +108,31 @@ interface GetProfileParams {
     textDocument: TextDocumentIdentifier;
 }
 
-interface VerifyFunctionParams {
-    textDocument: TextDocumentIdentifier;
-    position: LSPPosition;
-}
-
-interface VerifyFunctionResult {
-    verified: boolean;
-    functionName: string;
-    contracts: number;
-    elapsed: number;
-    errors?: string[];
-}
 
 // Custom request types
 const validateRefinementRequest = new RequestType<ValidateRefinementParams, ValidateRefinementResult, void>('verum/validateRefinement');
 const promoteToCheckedRequest = new RequestType<PromoteToCheckedParams, PromoteToCheckedResult, void>('verum/promoteToChecked');
 const inferRefinementRequest = new RequestType<InferRefinementParams, InferRefinementResult, void>('verum/inferRefinement');
 const getProfileRequest = new RequestType<GetProfileParams, ProfileData, void>('verum/getProfile');
-const verifyFunctionRequest = new RequestType<VerifyFunctionParams, VerifyFunctionResult, void>('verum/verifyFunction');
 
 // ---------------------------------------------------------------------------
 // Module-level state
 // ---------------------------------------------------------------------------
 
 let client: LanguageClient | undefined;
-let outputChannel: vscode.OutputChannel;
+let outputChannel: vscode.LogOutputChannel;
 let statusBarItem: vscode.StatusBarItem;
 let symbolCountItem: vscode.StatusBarItem;
 let verificationStatusItem: vscode.StatusBarItem;
 let dashboardProvider: DashboardWebviewProvider | undefined;
-let crashCount = 0;
+let architecture: ArchitectureProvider | undefined;
 
 // ---------------------------------------------------------------------------
 // Activation
 // ---------------------------------------------------------------------------
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-    outputChannel = vscode.window.createOutputChannel('Verum Language Server');
+    outputChannel = vscode.window.createOutputChannel('Verum Language Server', { log: true });
     context.subscriptions.push(outputChannel);
 
     createStatusBarItems(context);
@@ -154,7 +141,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     if (!config.get<boolean>('enable', true)) {
         statusBarItem.text = '$(circle-slash) Verum: Disabled';
         statusBarItem.tooltip = 'Verum Language Server is disabled. Enable with verum.lsp.enable.';
-        return;
     }
 
     // Register providers and commands that work regardless of LSP state
@@ -162,7 +148,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     registerCommands(context);
     registerTaskProvider(context);
     registerTerminalLinkProvider(context);
-    registerFileDecorationProvider(context);
     registerDebugAdapter(context);
 
     // Configuration change handler
@@ -188,7 +173,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         })
     );
 
-    await startLanguageClient(context);
+    architecture = new ArchitectureProvider(() => client);
+    context.subscriptions.push(architecture);
+    if (config.get<boolean>('enable', true)) { await startLanguageClient(context); }
 }
 
 export async function deactivate(): Promise<void> {
@@ -238,6 +225,10 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
             verificationSlowThresholdMs: vscode.workspace.getConfiguration('verum.verification').get('slowThresholdMs'),
         },
         middleware: {
+            provideInlayHints: (document, range, token, next) => {
+                if (!vscode.workspace.getConfiguration('verum.lsp', document.uri).get('showInlayHints', true)) { return []; }
+                return next(document, range, token);
+            },
             // Forward workspace/didChangeConfiguration when settings change
             workspace: {
                 didChangeConfiguration: (sections, next) => {
@@ -255,10 +246,9 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
     );
 
     // Monitor state transitions
-    client.onDidChangeState(event => {
+    context.subscriptions.push(client.onDidChangeState(event => {
         switch (event.newState) {
             case State.Running:
-                crashCount = 0;
                 statusBarItem.text = '$(check) Verum';
                 statusBarItem.tooltip = 'Verum Language Server is running';
                 statusBarItem.command = 'verum.showServerStatus';
@@ -271,14 +261,13 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
                 statusBarItem.text = '$(warning) Verum: Stopped';
                 statusBarItem.tooltip = 'Verum Language Server stopped. Click to restart.';
                 statusBarItem.command = 'verum.restartLanguageServer';
-                onServerStopped();
                 break;
         }
-    });
+        architecture?.refresh();
+    }));
 
     try {
         await client.start();
-        registerLSPDependentProviders(context);
     } catch (error) {
         statusBarItem.text = '$(error) Verum: Error';
         statusBarItem.tooltip = `Failed to start Verum Language Server: ${error}`;
@@ -290,98 +279,6 @@ async function startLanguageClient(context: vscode.ExtensionContext): Promise<vo
             'Show Output',
         ).then(action => {
             if (action === 'Retry') {
-                vscode.commands.executeCommand('verum.restartLanguageServer');
-            } else if (action === 'Show Output') {
-                outputChannel.show();
-            }
-        });
-    }
-}
-
-/**
- * Register providers that depend on an active LSP client.
- * Called after client.start() succeeds.
- */
-function registerLSPDependentProviders(context: vscode.ExtensionContext): void {
-    if (!client) { return; }
-
-    const config = vscode.workspace.getConfiguration('verum.lsp');
-
-    // Refinement validator (custom — adds on-type validation via custom LSP method)
-    const validator = new RefinementValidator(client, config);
-    context.subscriptions.push(validator);
-    context.subscriptions.push(
-        vscode.workspace.onDidChangeTextDocument(e => {
-            if (e.document.languageId === 'verum' && e.contentChanges.length > 0) {
-                validator.validateOnType(e.document, e.contentChanges[0]?.range?.start);
-            }
-        })
-    );
-
-    // Code action provider (custom — queries verum/getQuickFixes)
-    context.subscriptions.push(
-        vscode.languages.registerCodeActionsProvider(
-            { language: 'verum', scheme: 'file' },
-            new VerumCodeActionProvider(client),
-            {
-                providedCodeActionKinds: [
-                    vscode.CodeActionKind.QuickFix,
-                    vscode.CodeActionKind.Refactor,
-                ],
-            },
-        )
-    );
-
-    // Refinement inlay hints (custom — queries verum/getInlayHints)
-    if (config.get<boolean>('showInlayHints', true)) {
-        context.subscriptions.push(
-            vscode.languages.registerInlayHintsProvider(
-                { language: 'verum', scheme: 'file' },
-                new RefinementInlayHintsProvider(client),
-            )
-        );
-    }
-
-    // NOTE: We intentionally do NOT register custom hover or signature help
-    // providers. The LanguageClient handles textDocument/hover and
-    // textDocument/signatureHelp natively and will forward them to the LSP
-    // server automatically. Registering custom providers would shadow the
-    // LSP-provided ones.
-}
-
-/**
- * Handle unexpected server stop — offer restart with exponential backoff.
- */
-function onServerStopped(): void {
-    crashCount++;
-    if (crashCount <= 3) {
-        const delay = Math.min(1000 * Math.pow(2, crashCount - 1), 8000);
-        vscode.window.showWarningMessage(
-            `Verum Language Server stopped unexpectedly (attempt ${crashCount}/3). Restarting in ${delay / 1000}s...`,
-            'Restart Now',
-            'Show Output',
-        ).then(action => {
-            if (action === 'Restart Now') {
-                vscode.commands.executeCommand('verum.restartLanguageServer');
-            } else if (action === 'Show Output') {
-                outputChannel.show();
-            }
-        });
-        setTimeout(() => {
-            if (client && crashCount <= 3) {
-                client.start().catch(err => {
-                    outputChannel.appendLine(`[ERROR] Auto-restart failed: ${err}`);
-                });
-            }
-        }, delay);
-    } else {
-        vscode.window.showErrorMessage(
-            'Verum Language Server crashed repeatedly. Click to restart manually.',
-            'Restart',
-            'Show Output',
-        ).then(action => {
-            if (action === 'Restart') {
-                crashCount = 0;
                 vscode.commands.executeCommand('verum.restartLanguageServer');
             } else if (action === 'Show Output') {
                 outputChannel.show();
@@ -487,7 +384,8 @@ function updateSymbolCount(editor: vscode.TextEditor | undefined): void {
             verificationStatusItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
             verificationStatusItem.show();
         } else if (diagnostics.length === 0) {
-            verificationStatusItem.text = '$(verified) Verified';
+            verificationStatusItem.text = '$(info) No reported diagnostics';
+            verificationStatusItem.tooltip = 'Absence of diagnostics is not a proof or verification judgment.';
             verificationStatusItem.backgroundColor = undefined;
             verificationStatusItem.show();
         } else {
@@ -697,72 +595,6 @@ function registerTerminalLinkProvider(context: vscode.ExtensionContext): void {
 }
 
 // ---------------------------------------------------------------------------
-// File decoration provider (verified files)
-// ---------------------------------------------------------------------------
-
-class VerumFileDecorationProvider implements vscode.FileDecorationProvider {
-    private readonly _onDidChangeFileDecorations = new vscode.EventEmitter<vscode.Uri | vscode.Uri[] | undefined>();
-    readonly onDidChangeFileDecorations = this._onDidChangeFileDecorations.event;
-
-    private verifiedFiles = new Set<string>();
-
-    provideFileDecoration(uri: vscode.Uri): vscode.FileDecoration | undefined {
-        if (!uri.fsPath.endsWith('.vr')) { return undefined; }
-        if (this.verifiedFiles.has(uri.toString())) {
-            return new vscode.FileDecoration(
-                '\u2713', // checkmark
-                'Verified',
-                new vscode.ThemeColor('charts.green'),
-            );
-        }
-        return undefined;
-    }
-
-    markVerified(uri: vscode.Uri): void {
-        this.verifiedFiles.add(uri.toString());
-        this._onDidChangeFileDecorations.fire(uri);
-    }
-
-    markUnverified(uri: vscode.Uri): void {
-        if (this.verifiedFiles.delete(uri.toString())) {
-            this._onDidChangeFileDecorations.fire(uri);
-        }
-    }
-
-    dispose(): void {
-        this._onDidChangeFileDecorations.dispose();
-    }
-}
-
-let fileDecorationProvider: VerumFileDecorationProvider;
-
-function registerFileDecorationProvider(context: vscode.ExtensionContext): void {
-    fileDecorationProvider = new VerumFileDecorationProvider();
-    context.subscriptions.push(
-        vscode.window.registerFileDecorationProvider(fileDecorationProvider)
-    );
-
-    // Update decorations when diagnostics change
-    context.subscriptions.push(
-        vscode.languages.onDidChangeDiagnostics(e => {
-            for (const uri of e.uris) {
-                if (!uri.fsPath.endsWith('.vr')) { continue; }
-                const diagnostics = vscode.languages.getDiagnostics(uri);
-                const hasErrors = diagnostics.some(d => d.severity === vscode.DiagnosticSeverity.Error);
-                if (hasErrors) {
-                    fileDecorationProvider.markUnverified(uri);
-                } else if (diagnostics.length === 0) {
-                    fileDecorationProvider.markVerified(uri);
-                }
-            }
-        })
-    );
-}
-
-// ---------------------------------------------------------------------------
-// Debug adapter
-// ---------------------------------------------------------------------------
-
 function registerDebugAdapter(context: vscode.ExtensionContext): void {
     const configProvider = new VerumDebugConfigurationProvider();
     context.subscriptions.push(
@@ -788,7 +620,6 @@ function registerCommands(context: vscode.ExtensionContext): void {
 
     register('verum.restartLanguageServer', async () => {
         if (client) {
-            crashCount = 0;
             statusBarItem.text = '$(loading~spin) Verum: Restarting...';
             try {
                 await client.restart();
@@ -806,7 +637,6 @@ function registerCommands(context: vscode.ExtensionContext): void {
         const running = client && client.state === State.Running;
         const items: string[] = [
             `Status: ${running ? 'Running' : 'Stopped'}`,
-            `Crash count: ${crashCount}`,
         ];
         outputChannel.appendLine(`[INFO] Server status: ${items.join(', ')}`);
         if (running) {
@@ -864,39 +694,15 @@ function registerCommands(context: vscode.ExtensionContext): void {
         }
     });
 
+    register('verum.showArchitecture', async () => {
+        architecture?.refresh();
+        await vscode.commands.executeCommand('verum.architecture.focus');
+    });
+
     // --- Verification ---
 
-    register('verum.verifyFunction', async () => {
-        const editor = vscode.window.activeTextEditor;
-        if (!editor || !client) {
-            vscode.window.showWarningMessage('No active editor or language server not running.');
-            return;
-        }
-
-        const position = editor.selection.active;
-        await vscode.window.withProgress({
-            location: vscode.ProgressLocation.Notification,
-            title: 'Verifying function contracts...',
-            cancellable: false,
-        }, async () => {
-            try {
-                const result = await client!.sendRequest(verifyFunctionRequest, {
-                    textDocument: { uri: editor.document.uri.toString() },
-                    position: { line: position.line, character: position.character },
-                });
-                if (result.verified) {
-                    vscode.window.showInformationMessage(
-                        `${result.functionName}: ${result.contracts} contract(s) verified in ${result.elapsed}ms`
-                    );
-                    fileDecorationProvider?.markVerified(editor.document.uri);
-                } else {
-                    const errMsg = result.errors?.join('\n') || 'Verification failed.';
-                    vscode.window.showErrorMessage(`${result.functionName}: ${errMsg}`);
-                }
-            } catch (error) {
-                vscode.window.showErrorMessage(`Verification failed: ${error}`);
-            }
-        });
+    register('verum.verifyFunction', () => {
+        vscode.window.showWarningMessage('This language server does not expose function-wide contract verification. Use the compiler proof workflow for proof judgments.');
     });
 
     // --- CBGR escape analysis ---
@@ -968,6 +774,8 @@ function registerCommands(context: vscode.ExtensionContext): void {
     register('verum.promoteToChecked', async () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor || !client) { return; }
+        if (!savedRefinementSource(editor.document)) { return; }
+        const revision = editor.document.version;
 
         const selection = editor.selection;
         const range: LSPRange = {
@@ -977,11 +785,12 @@ function registerCommands(context: vscode.ExtensionContext): void {
 
         try {
             const result = await client.sendRequest(promoteToCheckedRequest, {
-                textDocument: { uri: editor.document.uri.toString() },
+                text_document: { uri: editor.document.uri.toString() },
                 range,
-                includeProof: true,
+                include_proof: true,
             });
 
+            if (!currentRevision(editor.document, revision)) { return; }
             if (result.success) {
                 const edit = new vscode.WorkspaceEdit();
                 for (const e of result.edits) {
@@ -991,9 +800,9 @@ function registerCommands(context: vscode.ExtensionContext): void {
                         e.newText,
                     );
                 }
-                if (result.proofComment) {
+                if (result.proof_comment) {
                     const pos = new vscode.Position(selection.start.line, 0);
-                    edit.insert(editor.document.uri, pos, result.proofComment + '\n');
+                    edit.insert(editor.document.uri, pos, result.proof_comment + '\n');
                 }
                 await vscode.workspace.applyEdit(edit);
                 vscode.window.showInformationMessage('Promoted to &checked reference.');
@@ -1006,50 +815,14 @@ function registerCommands(context: vscode.ExtensionContext): void {
     });
 
     register('verum.addRuntimeCheck', async () => {
-        const editor = vscode.window.activeTextEditor;
-        if (!editor || !client) {
-            vscode.window.showWarningMessage('No active Verum editor or language server not running.');
-            return;
-        }
-
-        const selection = editor.selection;
-        const range: LSPRange = {
-            start: { line: selection.start.line, character: selection.start.character },
-            end: { line: selection.end.line, character: selection.end.character },
-        };
-
-        try {
-            const actions = await client.sendRequest('textDocument/codeAction', {
-                textDocument: { uri: editor.document.uri.toString() },
-                range,
-                context: { diagnostics: [] },
-            }) as Array<{ title: string; kind: string; edit?: { changes: Record<string, TextEditLSP[]> } }>;
-
-            const runtimeCheckAction = actions?.find(a =>
-                a.title.toLowerCase().includes('runtime check') ||
-                a.kind === 'quickfix.runtime_check'
-            );
-
-            if (runtimeCheckAction?.edit) {
-                const edit = new vscode.WorkspaceEdit();
-                for (const [uri, edits] of Object.entries(runtimeCheckAction.edit.changes)) {
-                    for (const e of edits) {
-                        edit.replace(vscode.Uri.parse(uri), lspRangeToVSCode(e.range), e.newText);
-                    }
-                }
-                await vscode.workspace.applyEdit(edit);
-                vscode.window.showInformationMessage('Runtime check added.');
-            } else {
-                await vscode.commands.executeCommand('editor.action.quickFix');
-            }
-        } catch (error) {
-            vscode.window.showErrorMessage(`Failed to add runtime check: ${error}`);
-        }
+        await vscode.commands.executeCommand('editor.action.codeAction', { kind: 'quickfix' });
     });
 
     register('verum.inferRefinement', async () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor || !client) { return; }
+        if (!savedRefinementSource(editor.document)) { return; }
+        const revision = editor.document.version;
 
         const position = editor.selection.active;
         const wordRange = editor.document.getWordRangeAtPosition(position);
@@ -1059,13 +832,15 @@ function registerCommands(context: vscode.ExtensionContext): void {
 
         try {
             const result = await client.sendRequest(inferRefinementRequest, {
-                textDocument: { uri: editor.document.uri.toString() },
+                text_document: { uri: editor.document.uri.toString() },
                 symbol,
             });
 
-            const message = `Inferred type: ${result.inferredType} (${result.confidence} confidence)`;
+            if (!currentRevision(editor.document, revision)) { return; }
+            const message = `Inferred type: ${result.inferred_type} (${result.confidence} confidence)`;
             const action = await vscode.window.showInformationMessage(message, 'Apply', 'Show Usages');
 
+            if (!currentRevision(editor.document, revision)) { return; }
             if (action === 'Apply') {
                 const edit = new vscode.WorkspaceEdit();
                 for (const e of result.edits) {
@@ -1094,27 +869,35 @@ function registerCommands(context: vscode.ExtensionContext): void {
     register('verum.validateRefinementAtCursor', async () => {
         const editor = vscode.window.activeTextEditor;
         if (!editor || !client) { return; }
+        if (!savedRefinementSource(editor.document)) { return; }
+        const revision = editor.document.version;
 
         const position = editor.selection.active;
         const lspPosition: LSPPosition = { line: position.line, character: position.character };
 
         try {
             const result = await client.sendRequest(validateRefinementRequest, {
-                textDocument: { uri: editor.document.uri.toString() },
+                text_document: { uri: editor.document.uri.toString() },
                 position: lspPosition,
                 mode: 'thorough',
             });
 
-            if (result.valid) {
+            if (!currentRevision(editor.document, revision)) { return; }
+            const judgment = refinementJudgment(result);
+            if (judgment === 'not_applicable') {
+                vscode.window.showInformationMessage('No refinement applies at this location.');
+            } else if (judgment === 'unknown') {
+                vscode.window.showWarningMessage('Refinement analysis is inconclusive; no verification judgment is available.');
+            } else if (judgment === 'valid') {
                 vscode.window.showInformationMessage(
-                    `Refinement is valid (verified in ${result.performanceMs}ms).`
+                    `The server checked this refinement in ${result.performance_ms}ms.`
                 );
             } else {
                 const diagnostic = result.diagnostics[0];
                 if (diagnostic?.counterexample) {
                     const ce = diagnostic.counterexample;
                     vscode.window.showErrorMessage(
-                        `Counterexample: ${ce.variable} = ${ce.value}\n${ce.violationReason}`
+                        `Counterexample: ${ce.variable} = ${ce.value}\n${ce.violation_reason}`
                     );
                 } else {
                     vscode.window.showWarningMessage('Refinement validation failed.');
@@ -1233,4 +1016,20 @@ function getOrCreateTerminal(name: string): vscode.Terminal {
         terminalCache.set(name, terminal);
     }
     return terminal;
+}
+
+function savedRefinementSource(document: vscode.TextDocument): boolean {
+    if (document.languageId !== 'verum' || document.uri.scheme !== 'file' || document.isDirty) {
+        vscode.window.showWarningMessage('Save this Verum file before using the server’s disk-based refinement actions.');
+        return false;
+    }
+    return true;
+}
+
+function currentRevision(document: vscode.TextDocument, version: number): boolean {
+    if (document.isClosed || document.version !== version || document.isDirty) {
+        vscode.window.showWarningMessage('The source changed during analysis; the result was discarded.');
+        return false;
+    }
+    return true;
 }

@@ -23,7 +23,7 @@ async function main() {
                     });
                     build.onEnd((result) => {
                         for (const { text, location } of result.errors) {
-                            console.error(`> ${location.file}:${location.line}:${location.column}: error: ${text}`);
+                            console.error(location ? `> ${location.file}:${location.line}:${location.column}: error: ${text}` : text);
                         }
                         console.log('[esbuild] build finished');
                     });

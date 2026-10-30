@@ -2,16 +2,17 @@ import * as vscode from 'vscode';
 import { describe, it, expect, beforeAll } from './index';
 
 describe('Verum Extension Test Suite', () => {
-    beforeAll(() => {
-        vscode.window.showInformationMessage('Start all tests.');
+    beforeAll(async () => {
+        // Extension-host controls do not require or substitute a compiler.
+        await vscode.workspace.getConfiguration('verum.lsp').update('enable', false, vscode.ConfigurationTarget.Global);
     });
 
     it('Extension should be present', () => {
-        expect(vscode.extensions.getExtension('verum-lang.verum-language')).toBeTruthy();
+        expect(vscode.extensions.getExtension('MaxSereda.verum-language')).toBeTruthy();
     });
 
     it('Extension should activate', async () => {
-        const ext = vscode.extensions.getExtension('verum-lang.verum-language');
+        const ext = vscode.extensions.getExtension('MaxSereda.verum-language');
         if (ext) {
             await ext.activate();
             expect(ext.isActive).toBe(true);
@@ -35,7 +36,8 @@ describe('Verum Extension Test Suite', () => {
             'verum.showCbgrProfile',
             'verum.restartLanguageServer',
             'verum.openProfile',
-            'verum.profileCurrentFile'
+            'verum.profileCurrentFile',
+            'verum.showArchitecture'
         ];
 
         for (const cmd of verumCommands) {

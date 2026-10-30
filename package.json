@@ -11,7 +11,8 @@
   },
   "icon": "icons/verum.png",
   "engines": {
-    "vscode": "^1.116.0"
+    "vscode": "^1.144.0",
+    "node": "^22.13.0 || >=24"
   },
   "categories": [
     "Programming Languages",
@@ -28,7 +29,7 @@
   ],
   "activationEvents": [
     "onLanguage:verum",
-    "workspaceContains:**/Verum.toml",
+    "workspaceContains:**/verum.toml",
     "workspaceContains:**/*.vr",
     "onDebug"
   ],
@@ -283,12 +284,16 @@
     "debuggers": [
       {
         "type": "verum",
-        "languages": ["verum"],
+        "languages": [
+          "verum"
+        ],
         "label": "Verum Debug",
         "runtime": "node",
         "configurationAttributes": {
           "launch": {
-            "required": ["program"],
+            "required": [
+              "program"
+            ],
             "properties": {
               "program": {
                 "type": "string",
@@ -302,13 +307,18 @@
               },
               "args": {
                 "type": "array",
-                "items": { "type": "string" },
+                "items": {
+                  "type": "string"
+                },
                 "description": "Command-line arguments passed to the program",
                 "default": []
               },
               "tier": {
                 "type": "string",
-                "enum": ["interpreter", "aot"],
+                "enum": [
+                  "interpreter",
+                  "aot"
+                ],
                 "description": "Execution tier: interpreter (VBC, full debug) or aot (LLVM, limited debug)",
                 "default": "interpreter"
               },
@@ -349,7 +359,10 @@
               "request": "launch",
               "name": "Debug with Args",
               "program": "^\"\\${file}\"",
-              "args": ["^\"${1:arg1}\"", "^\"${2:arg2}\""],
+              "args": [
+                "^\"${1:arg1}\"",
+                "^\"${2:arg2}\""
+              ],
               "stopOnEntry": false
             }
           },
@@ -374,6 +387,10 @@
           "name": "Verum Profile",
           "type": "webview",
           "visibility": "visible"
+        },
+        {
+          "id": "verum.architecture",
+          "name": "Verum Architecture"
         }
       ]
     },
@@ -439,14 +456,14 @@
         "verum.lsp.showInlayHints": {
           "type": "boolean",
           "default": true,
-          "description": "Show inlay hints for inferred refinement types"
+          "description": "Show the language server's standard inlay hints"
         },
         "verum.lsp.diagnosticDelay": {
           "type": "number",
           "default": 200,
           "minimum": 0,
           "maximum": 2000,
-          "description": "Delay in milliseconds before showing diagnostics (debouncing)"
+          "description": "Delay in milliseconds before refreshing architecture analysis while typing"
         },
         "verum.lsp.smtSolver": {
           "type": "string",
@@ -568,7 +585,10 @@
         },
         "verum.debug.defaultTier": {
           "type": "string",
-          "enum": ["interpreter", "aot"],
+          "enum": [
+            "interpreter",
+            "aot"
+          ],
           "default": "interpreter",
           "description": "Default execution tier for debugging (interpreter has full debug support)"
         },
@@ -639,12 +659,6 @@
         "icon": "$(beaker)"
       },
       {
-        "command": "verum.verifyFunction",
-        "title": "Verum: Verify Function Contracts",
-        "category": "Verum",
-        "icon": "$(shield)"
-      },
-      {
         "command": "verum.showEscapeAnalysis",
         "title": "Verum: Show Escape Analysis",
         "category": "Verum",
@@ -674,13 +688,21 @@
         "command": "verum.showServerStatus",
         "title": "Verum: Show Language Server Status",
         "category": "Verum"
+      },
+      {
+        "command": "verum.showArchitecture",
+        "title": "Verum: Show Architecture",
+        "category": "Verum"
       }
     ],
     "problemMatchers": [
       {
         "name": "verum",
         "owner": "verum",
-        "fileLocation": ["autoDetect", "${workspaceFolder}"],
+        "fileLocation": [
+          "autoDetect",
+          "${workspaceFolder}"
+        ],
         "pattern": [
           {
             "regexp": "^(error|warning|info)\\[([A-Z]\\d+)\\]:\\s+(.+)$",
@@ -809,10 +831,6 @@
           "when": "editorLangId == verum"
         },
         {
-          "command": "verum.verifyFunction",
-          "when": "editorLangId == verum"
-        },
-        {
           "command": "verum.showTypeHierarchy",
           "when": "editorLangId == verum"
         },
@@ -836,32 +854,30 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./ && node esbuild.js",
+    "compile": "tsc -p ./ && node esbuild.js --production",
     "watch": "tsc -watch -p ./",
     "build": "npm run compile && npm run package",
     "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src --ext ts",
+    "lint": "eslint src tests",
     "test": "node ./out/test/runTest.js",
-    "package": "npx @vscode/vsce package --no-dependencies",
-    "publish": "npx @vscode/vsce publish"
+    "package": "vsce package --no-dependencies",
+    "publish": "vsce publish",
+    "test:unit": "vitest run"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^25.6.0",
-    "@types/vscode": "^1.116.0",
-    "@typescript-eslint/eslint-plugin": "^8.59.0",
-    "@typescript-eslint/parser": "^8.59.0",
-    "@vscode/test-electron": "^2.5.2",
-    "@vscode/vsce": "^3.9.1",
-    "esbuild": "^0.28.0",
-    "eslint": "^10.2.1",
-    "glob": "^13.0.6",
-    "globals": "^17.5.0",
-    "typescript": "^6.0.3",
-    "typescript-eslint": "^8.59.0",
-    "vitest": "^4.1.4"
+    "@types/node": "^24.19.2",
+    "@types/vscode": "^1.144.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.0",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.14.0",
+    "globals": "^17.13.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1",
+    "vitest": "^5.0.5"
   },
   "dependencies": {
-    "vscode-languageclient": "^9.0.1"
+    "vscode-languageclient": "^11.0.0"
   }
 }

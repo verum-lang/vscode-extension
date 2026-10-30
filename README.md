@@ -5,10 +5,21 @@ programming language — refinement-type validation, CBGR memory-safety
 analysis, LSP integration, and end-to-end command palette / task
 provider / dashboard surfaces.
 
-**Current version**: `0.3.0` (2026-04-20).
+**Current version**: `0.3.0`.
 See [`CHANGELOG.md`](./CHANGELOG.md) for the full release history.
 
 ## Features
+
+### Shared Architecture view
+
+`Verum: Show Architecture` displays the active Verum buffer’s declarations,
+context requirements, imports and diagnostics using `verum/documentSnapshot`,
+the same compiler-owned contract used by Verum Studio. Each receipt must match
+the document URI, version and SHA-256 source hash. Editing clears stale results.
+The view reports its analysis scope: currently one module with builtins, not
+complete project dependency checking or proof of implementation correctness.
+An older server without this method reports analysis unavailable.
+
 
 ### Syntax highlighting
 
@@ -48,11 +59,14 @@ the parser accepts:
 
 ### Refinement-type validation
 
-- **On-type validation** through `verum/validateRefinement` with
-  200 ms debouncing and concrete counter-examples.
+- **Live diagnostics** use the standard LSP document synchronization and diagnostics protocol.
+- **Refinement at cursor** uses the server’s explicit `valid`, `invalid`,
+  `unknown`, or `not_applicable` judgment. Unknown and absent judgments never
+  count as verification. Save the file before using refinement actions; edits
+  made while a request or confirmation is pending invalidate its result.
 - **Three latency budgets** via `verum.lsp.validationMode`:
   `quick` (<100 ms, default), `thorough` (<1 s), `complete`
-  (unbounded — reserved for background CI/CD).
+  (uses the server-configured complete-mode timeout).
 - **Cache** with client-controlled capacity (`cacheMaxEntries`) and
   TTL (`cacheTtlSeconds`); hot-swapped on
   `workspace/didChangeConfiguration` — **no server restart needed**
@@ -72,8 +86,8 @@ let result = divide(10, 0);
 
 ### Quick fixes
 
-Six categories served through `verum/getQuickFixes` and the
-standard `textDocument/codeAction` surface:
+Quick fixes use the standard `textDocument/codeAction` surface and the
+server’s advertised capabilities. Available categories include:
 
 - `runtime_check` — wrap in `Result<T, E>` / `NonZero.try_from(y)?`.
 - `inline_refinement` — add `{i != 0}` constraint to parameter.
@@ -105,7 +119,6 @@ standard `textDocument/codeAction` surface:
 |---------|----------|--------|
 | `Verum: Run Current File` | `Cmd/Ctrl+Shift+R` | `verum run <file>` in an editor terminal. |
 | `Verum: Run Test` | — | `verum test <file> --filter <fn>` at the cursor. |
-| `Verum: Verify Function Contracts` | — | Re-verify `@verify(...)` obligations under the cursor. |
 | `Verum: Show Escape Analysis` | — | Shows the full CBGR escape-analysis report for the `&` sigil at the cursor. |
 | `Verum: Promote to &checked Reference` | `Cmd/Ctrl+Alt+C` | Upgrade `&T` → `&checked T` with proof comment. |
 | `Verum: Add Runtime Check (Result<T, E>)` | — | Wrap in a runtime fallback when escape analysis fails. |
@@ -115,9 +128,11 @@ standard `textDocument/codeAction` surface:
 | `Verum: Open Profile Dashboard` | — | Focus the webview. |
 | `Verum: Format Document` | `Cmd/Ctrl+Shift+F` | Delegates to LSP formatter. |
 | `Verum: Restart Language Server` | — | Kill and respawn `verum lsp`. |
-| `Verum: Show Language Server Status` | — | Current state + crash count. |
+| `Verum: Show Language Server Status` | — | Current language-client state. |
 
-All SMT-backed commands call through to dedicated custom JSON-RPC
+Function-wide contract verification is not exposed through LSP. Compiler proof workflows remain separate.
+
+Refinement commands call through to dedicated custom JSON-RPC
 methods (`verum/validateRefinement`, `verum/promoteToChecked`,
 `verum/inferRefinement`, `verum/getEscapeAnalysis`,
 `verum/getProfile`). The server isolates Z3 on a dedicated
@@ -189,7 +204,7 @@ forwards every one of them to the server through
 |---------|---------|---------|
 | `verum.lsp.enable` | `true` | Master switch. |
 | `verum.lsp.serverPath` | `"verum"` | Path to the `verum` binary (the LSP runs via `verum lsp`). |
-| `verum.lsp.enableRefinementValidation` | `true` | SMT-backed refinement validation while typing. |
+| `verum.lsp.enableRefinementValidation` | `true` | Server refinement-analysis setting; explicit actions require a saved source. |
 | `verum.lsp.validationMode` | `"quick"` | `quick` / `thorough` / `complete` latency budget. |
 | `verum.lsp.showCounterexamples` | `true` | Attach concrete witness values to refinement errors. |
 | `verum.lsp.maxCounterexampleTraces` | `5` | Cap on execution-trace steps attached to a counter-example. |
@@ -239,8 +254,8 @@ code-lens, formatting, semantic-highlighting, and debug settings.
 
 - Keep `verum.lsp.validationMode` at `"quick"` (the default) while
   editing — switch to `"thorough"` only for on-save runs.
-- Increase `verum.lsp.diagnosticDelay` (default 200 ms) if you type
-  very fast and the solver can't keep up.
+- Increase `verum.lsp.diagnosticDelay` (default 200 ms) to debounce
+  Architecture view refreshes while typing.
 - Raise the cache: `verum.lsp.cacheMaxEntries` to `4000`,
   `cacheTtlSeconds` to `1800`.
 - Reduce the counter-example trace depth:
@@ -257,7 +272,9 @@ code-lens, formatting, semantic-highlighting, and debug settings.
 
 ### Prerequisites
 
-- Node.js ≥ 18, npm ≥ 9.
+- Node.js 22.13+ (22.x) or 24+, and npm.
+- VS Code 1.144+; the extension uses language-client 11 and LSP 3.18.
+- TypeScript remains on 6.0 because the current TypeScript ESLint release excludes 7.x.
 - VS Code ≥ 1.75.
 
 ### Build & run
@@ -277,7 +294,8 @@ To iterate on the extension itself:
 ### Tests
 
 ```bash
-npm test          # full VS Code-integration suite
+npm run test:unit # snapshot identity, race and judgment regressions
+npm test          # VS Code extension-host integration suite
 npm run lint      # ESLint
 npm run compile   # type-check only
 ```
@@ -288,9 +306,8 @@ npm run compile   # type-check only
 internal/vscode-extension/
 ├── src/
 │   ├── extension.ts              # entry point, activates the LSP client
-│   ├── refinementValidator.ts    # on-type validation wrapper
-│   ├── codeActionProvider.ts     # quick-fix code-actions
-│   ├── inlayHintsProvider.ts     # CBGR / type inlay hints
+│   ├── architecture.ts          # shared source-bound LSP architecture view
+│   ├── analysis.ts              # snapshot and judgment contracts
 │   ├── dashboardWebview.ts       # profile dashboard
 │   └── debugAdapter.ts           # DAP descriptor factory
 ├── syntaxes/verum.tmLanguage.json

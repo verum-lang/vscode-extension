@@ -8,8 +8,8 @@ vsc-extension-quickstart.md
 **/.eslintrc.json
 **/*.map
 **/*.ts
-!out/**/*.js
-out/test/**/*.js
+out/**
+!out/extension.js
 node_modules/**
 **/.DS_Store
 eslint.config.mjs
@@ -20,3 +20,6 @@ IMPLEMENTATION.md
 DASHBOARD_README.md
 QUICKSTART.md
 **/*.vsix
+
+tests/**
+vitest.config.mts

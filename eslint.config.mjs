@@ -14,7 +14,12 @@ export default tseslint.config(
       },
     },
     rules: {
-      '@typescript-eslint/naming-convention': 'warn',
+      '@typescript-eslint/naming-convention': ['warn',
+        { selector: 'default', format: ['camelCase'], leadingUnderscore: 'allow' },
+        { selector: 'variable', format: ['camelCase', 'UPPER_CASE', 'PascalCase'] },
+        { selector: 'typeLike', format: ['PascalCase'] },
+        { selector: ['typeProperty', 'objectLiteralProperty'], format: ['camelCase', 'PascalCase', 'snake_case'] },
+      ],
       '@typescript-eslint/no-unused-vars': ['warn', {
         argsIgnorePattern: '^_',
         varsIgnorePattern: '^_',

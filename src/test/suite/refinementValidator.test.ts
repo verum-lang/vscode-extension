@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import { describe, it, expect } from './index';
 
 describe('Refinement Validator Test Suite', () => {
-    it('Should provide diagnostics for Verum files', async () => {
+    it('Recognizes Verum documents independently of an LSP server', async () => {
         // Create a test document
         const content = `
 fn divide(x: Int, y: Int) -> Int {
@@ -13,9 +13,6 @@ fn divide(x: Int, y: Int) -> Int {
             language: 'verum',
             content: content
         });
-
-        // Wait a bit for diagnostics to be computed
-        await new Promise(resolve => setTimeout(resolve, 500));
 
         // Note: Full diagnostics testing requires LSP server to be running
         // This test verifies the infrastructure is in place
@@ -57,22 +54,22 @@ describe('Counterexample Display Test Suite', () => {
 
         const testCounterexample: CounterexampleData = {
             variable: 'x',
-            value: '-5',
+            value: '0',
             type: 'Int{i != 0}',
             constraint: 'i != 0',
-            violationReason: '-5 does not satisfy i != 0',
+            violationReason: '0 does not satisfy i != 0',
             trace: [
                 {
                     line: 8,
                     operation: 'assignment',
-                    value: '-5',
-                    explanation: 'x is assigned -5'
+                    value: '0',
+                    explanation: 'x is assigned 0'
                 }
             ]
         };
 
         expect(testCounterexample.variable).toBe('x');
-        expect(testCounterexample.value).toBe('-5');
+        expect(testCounterexample.value).toBe('0');
         expect(testCounterexample.trace && testCounterexample.trace.length > 0).toBe(true);
     });
 });
