@@ -101,8 +101,9 @@ export class ArchitectureProvider implements vscode.TreeDataProvider<AnalysisIte
             new AnalysisItem(`Declarations (${declarations.length})`, declarations),
             new AnalysisItem(`Imports (${snapshot.mounts.length})`, snapshot.mounts.map(mount => new AnalysisItem(mount.source, [], uri, location(mount.range)))),
             new AnalysisItem(`Resolved imports (${snapshot.bindings?.length ?? 0})`, (snapshot.bindings ?? []).map(binding => {
-                const item = new AnalysisItem(binding.name, [], vscode.Uri.parse(binding.definition.uri), location(binding.definition.range));
+                const item = new AnalysisItem(binding.name, [], binding.definition ? vscode.Uri.parse(binding.definition.uri) : undefined, binding.definition ? location(binding.definition.range) : undefined);
                 item.description = binding.type_display;
+                item.tooltip = binding.source_module ?? binding.definition?.uri;
                 return item;
             })),
             new AnalysisItem(`Diagnostics (${snapshot.diagnostics.length})`, snapshot.diagnostics.map(diagnostic => new AnalysisItem(diagnostic.message, [], uri, location(diagnostic.range)))),

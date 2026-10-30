@@ -21,11 +21,18 @@ describe('the shared source-bound analysis contract', () => {
     });
     it.each([
         { version: 8 }, { uri: 'file:///other.vr' }, { source_hash: '0'.repeat(64) },
-        { project_revision: 'bad' }, { bindings: [{ name: 'oops' }] },
+        { project_revision: 'bad' }, { library_metadata: { sha256: 'bad', format_version: 1 } }, { library_metadata: { sha256: '0'.repeat(64), format_version: -1 } }, { bindings: [{ name: 'oops' }] },
         { schema: 'verum-document-analysis/2' }, { declarations: null },
         { diagnostics: [{ message: 'bad', range: { start: { line: -1, character: 0 }, end: { line: 0, character: 1 } } }] },
     ])('refuses mismatched or malformed receipts: %j', changes => {
         expect(() => documentSnapshot({ ...receipt(), ...changes }, uri, 7, source)).toThrow();
+    });
+    it('retains release library bindings without invented source navigation', () => {
+        const libraryMetadata = { sha256: 'a'.repeat(64), format_version: 1 };
+        const bindings = [{ name: 'Count', type_display: 'Int', source_module: 'portable.units', definition: null }];
+        const result = documentSnapshot({ ...receipt(), library_metadata: libraryMetadata, bindings }, uri, 7, source);
+        expect(result.library_metadata).toEqual(libraryMetadata);
+        expect(result.bindings).toEqual(bindings);
     });
     it('refuses a receipt for different unsaved text at the same version', () => {
         expect(() => documentSnapshot(receipt(), uri, 7, `${source}\n`)).toThrow();

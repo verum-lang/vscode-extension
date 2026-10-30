@@ -11,7 +11,8 @@ export interface DocumentSnapshot {
     uri: string; version: number; source_hash: string; parsed: boolean;
     analysis_scope: string; diagnostics: (Omit<Diagnostic, 'message'> & { message: string })[];
     project_revision?: string | null;
-    bindings?: { name: string; type_display: string; definition: Location }[];
+    library_metadata?: { sha256: string; format_version: number } | null;
+    bindings?: { name: string; type_display: string; source_module?: string; definition: Location | null }[];
     declarations: Declaration[]; mounts: Requirement[];
 }
 
@@ -40,8 +41,11 @@ export function documentSnapshot(value: unknown, uri: string, version: number, s
     }
     if (((value.project_revision !== null && value.project_revision !== undefined) && (typeof value.project_revision !== 'string' || !/^[0-9a-f]{64}$/.test(value.project_revision))) ||
         (value.bindings !== undefined && (!Array.isArray(value.bindings) || !value.bindings.every(b =>
-            record(b) && typeof b.name === 'string' && typeof b.type_display === 'string' && record(b.definition) &&
-            typeof b.definition.uri === 'string' && b.definition.uri.startsWith('file:') && range(b.definition.range)))) ||
+            record(b) && typeof b.name === 'string' && typeof b.type_display === 'string' &&
+            (b.source_module === undefined || typeof b.source_module === 'string') &&
+            (b.definition === null || (record(b.definition) && typeof b.definition.uri === 'string' && b.definition.uri.startsWith('file:') && range(b.definition.range)))))) ||
+        ((value.library_metadata !== null && value.library_metadata !== undefined) && (!record(value.library_metadata) || typeof value.library_metadata.sha256 !== 'string' ||
+            !/^[0-9a-f]{64}$/.test(value.library_metadata.sha256) || !Number.isSafeInteger(value.library_metadata.format_version) || Number(value.library_metadata.format_version) < 0)) ||
         typeof value.parsed !== 'boolean' || typeof value.analysis_scope !== 'string' ||
         !Array.isArray(value.diagnostics) || !value.diagnostics.every(d => record(d) && typeof d.message === 'string' && range(d.range)) ||
         !Array.isArray(value.mounts) || !value.mounts.every(requirement) ||
