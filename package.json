@@ -47,8 +47,8 @@
         ],
         "configuration": "./language-configuration.json",
         "icon": {
-          "light": "./icons/verum.svg",
-          "dark": "./icons/verum.svg"
+          "light": "./icons/verum.png",
+          "dark": "./icons/verum.png"
         }
       }
     ],
