@@ -16,8 +16,11 @@ See [`CHANGELOG.md`](./CHANGELOG.md) for the full release history.
 context requirements, imports and diagnostics using `verum/documentSnapshot`,
 the same compiler-owned contract used by Verum Studio. Each receipt must match
 the document URI, version and SHA-256 source hash. Editing clears stale results.
-The view reports its analysis scope: currently one module with builtins, not
-complete project dependency checking or proof of implementation correctness.
+The view shares the server’s project source generation, resolved imports and
+declaration types. Editing a dependency or changing files on disk invalidates
+consumer views even when their own source is unchanged. Release standard-library
+metadata and binary-cog analysis remain compiler build responsibilities; this
+view does not establish proof of implementation correctness.
 An older server without this method reports analysis unavailable.
 
 
