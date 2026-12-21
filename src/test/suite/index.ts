@@ -3,6 +3,8 @@ import * as path from 'path';
 import { pathToFileURL } from 'node:url';
 import { readdir } from 'node:fs/promises';
 
+export const extensionId = 'MaximSereda.verum-vscode';
+
 // Simple test runner for VS Code integration tests (vitest-style syntax)
 interface TestCase {
     name: string;

@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { describe, it, expect, beforeAll } from './index';
+import { strict as assert } from 'node:assert';
+import { extensionId, describe, it, expect, beforeAll } from './index';
 
 describe('Verum Extension Test Suite', () => {
     beforeAll(async () => {
@@ -8,15 +9,17 @@ describe('Verum Extension Test Suite', () => {
     });
 
     it('Extension should be present', () => {
-        expect(vscode.extensions.getExtension('MaxSereda.verum-language')).toBeTruthy();
+        const ext = vscode.extensions.getExtension(extensionId);
+        assert.ok(ext, extensionId);
+        assert.equal(ext.id, extensionId);
+        assert.equal(ext.packageJSON.displayName, 'Verum for VS Code');
     });
 
     it('Extension should activate', async () => {
-        const ext = vscode.extensions.getExtension('MaxSereda.verum-language');
-        if (ext) {
-            await ext.activate();
-            expect(ext.isActive).toBe(true);
-        }
+        const ext = vscode.extensions.getExtension(extensionId);
+        assert.ok(ext, extensionId);
+        await ext.activate();
+        expect(ext.isActive).toBe(true);
     });
 
     it('Should register verum language', async () => {

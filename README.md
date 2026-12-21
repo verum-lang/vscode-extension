@@ -6,7 +6,7 @@ Edit and run Verum scripts, navigate projects and inspect diagnostics in VS Code
 
 ## Get started
 
-1. Use VS Code 1.150 or later. Install the VSIX with **Extensions → Install from VSIX…** and reload the editor if prompted.
+1. In VS Code 1.150 or later, search Extensions for `@id:MaximSereda.verum-vscode` or use **Extensions → Install from VSIX…**. If you have the earlier *Verum Language Support* extension by Max Sereda, disable it before enabling this one. The two listings have separate update channels and register the same commands.
 2. [Install Verum](https://verum-lang.org/docs/getting-started/installation/) and check `verum --version` in the integrated terminal. If VS Code cannot find the CLI, set `verum.lsp.serverPath` to its executable path.
 3. Open a saved `.vr` file. Use **Verum: Run Current File** to run it. The arguments in `verum.run.defaultArgs` are passed after the CLI argument separator.
 4. Open a project folder to use the Build, Run, Check and Test tasks. **Verum: Run Test** runs project tests using the selected function as a name filter when available.
@@ -34,7 +34,7 @@ Architecture reads `verum/documentSnapshot` only while visible. An older server 
 
 ## Settings and troubleshooting
 
-Search for `@ext:MaxSereda.verum-language` in Settings. You can switch CodeLens, reference counts, run and test buttons, inlay hints and formatting independently. For DAP debugging, `verum.debug.dapServerPath` overrides the Verum executable and `verum.debug.defaultTier` selects the interpreter or native tier.
+Search for `@ext:MaximSereda.verum-vscode` in Settings. You can switch CodeLens, reference counts, run and test buttons, inlay hints and formatting independently. For DAP debugging, `verum.debug.dapServerPath` overrides the Verum executable and `verum.debug.defaultTier` selects the interpreter or native tier.
 
 If symbols disappear, check that the status bar shows **Verum**, the file is saved locally and **Output → Verum Language Server** reports a running server. If lexical colouring is incorrect, include the shortest source that reproduces it, the theme, the first incorrect line and the preceding string or comment delimiter. For a slowdown include the number of open files, which Explorer views were visible, and whether restarting the language server changed the symptoms.
 

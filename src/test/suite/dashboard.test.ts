@@ -1,10 +1,10 @@
 import * as vscode from 'vscode';
 import { strict as assert } from 'node:assert';
-import { describe, it } from './index';
+import { extensionId, describe, it } from './index';
 
 describe('Profile dashboard in the extension host', () => {
     it('contributes a focusable profile webview and architecture tree', async () => {
-        const extension = vscode.extensions.getExtension('MaxSereda.verum-language');
+        const extension = vscode.extensions.getExtension(extensionId);
         assert.ok(extension);
         await extension.activate();
         const doc = await vscode.workspace.openTextDocument({ language: 'verum', content: 'fn main() {}' });
