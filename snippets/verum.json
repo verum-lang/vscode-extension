@@ -2,7 +2,7 @@
   "Function Definition": {
     "prefix": "fn",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -11,7 +11,7 @@
   "Async Function": {
     "prefix": "async-fn",
     "body": [
-      "async fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "async fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// async implementation}",
       "}"
     ],
@@ -20,7 +20,7 @@
   "Function with Contexts": {
     "prefix": "fn-using",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType} using [${4:Context}] {",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} using [${4:Context}] {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -29,7 +29,7 @@
   "Function with Generics": {
     "prefix": "fn-generic",
     "body": [
-      "fn ${1:name}<${2:T}>(${3:params}: ${2:T}) -> ${4:ReturnType} {",
+      "fn ${1:name}<${2:T}>(${3:value}: $2) -> ${4:ReturnType} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -38,8 +38,8 @@
   "Function with where Constraints": {
     "prefix": "fn-where",
     "body": [
-      "fn ${1:name}<${2:T}>(${3:params}: ${2:T}) -> ${4:ReturnType}",
-      "where ${2:T}: ${5:Protocol} {",
+      "fn ${1:name}<${2:T}>(${3:value}: $2) -> ${4:ReturnType}",
+      "where $2: ${5:Protocol} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -48,7 +48,7 @@
   "Function with Precondition": {
     "prefix": "fn-requires",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\trequires ${4:condition}",
       "{",
       "\t${0:// implementation}",
@@ -59,7 +59,7 @@
   "Function with Postcondition": {
     "prefix": "fn-ensures",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\tensures ${4:result_condition}",
       "{",
       "\t${0:// implementation}",
@@ -70,7 +70,7 @@
   "Function with Full Contract": {
     "prefix": "fn-contract",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\trequires ${4:precondition}",
       "\tensures ${5:postcondition}",
       "{",
@@ -82,7 +82,7 @@
   "Function with throws": {
     "prefix": "fn-throws",
     "body": [
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType} throws ${4:ErrorType} {",
+      "fn ${1:name}(${2:value: Int}) throws(${3:ErrorType}) -> ${4:ReturnType} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -91,7 +91,7 @@
   "Pure Function": {
     "prefix": "fn-pure",
     "body": [
-      "pure fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "pure fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// compiler-verified no side effects}",
       "}"
     ],
@@ -101,7 +101,7 @@
     "prefix": "fn-verify-static",
     "body": [
       "@verify(static)",
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -111,7 +111,7 @@
     "prefix": "fn-verify-runtime",
     "body": [
       "@verify(runtime)",
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// implementation}",
       "}"
     ],
@@ -121,7 +121,7 @@
     "prefix": "fn-verify-formal",
     "body": [
       "@verify(formal)",
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\trequires ${4:precondition}",
       "\tensures ${5:postcondition}",
       "{",
@@ -134,7 +134,7 @@
     "prefix": "fn-verify-thorough",
     "body": [
       "@verify(thorough)",
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\tensures ${4:postcondition}",
       "{",
       "\t${0:// implementation}",
@@ -146,7 +146,7 @@
     "prefix": "fn-verify-certified",
     "body": [
       "@verify(certified)",
-      "fn ${1:name}(${2:params}) -> ${3:ReturnType}",
+      "fn ${1:name}(${2:value: Int}) -> ${3:ReturnType}",
       "\tensures ${4:postcondition}",
       "{",
       "\t${0:// cross-verified by orthogonal techniques}",
@@ -177,7 +177,7 @@
   "Meta Function": {
     "prefix": "meta-fn",
     "body": [
-      "meta fn ${1:name}(${2:params}) -> ${3:ReturnType} {",
+      "meta fn ${1:name}(${2:value: Int}) -> ${3:ReturnType} {",
       "\t${0:// compile-time computation}",
       "}"
     ],
@@ -214,7 +214,7 @@
   "Generic Type": {
     "prefix": "type-generic",
     "body": [
-      "type ${1:Name}<${2:T}> is ${3:BaseType}<${2:T}>;"
+      "type ${1:Name}<${2:T}> is ${3:BaseType}<$2>;"
     ],
     "description": "Generic type"
   },
@@ -270,9 +270,9 @@
   "Email Refinement": {
     "prefix": "type-email",
     "body": [
-      "type Email is Text { self.matches(rx#\"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$\") };"
+      "type Email is Text where ${1:is_valid_email};"
     ],
-    "description": "Email-shaped text refinement"
+    "description": "Refine email text with a project-defined predicate"
   },
   "Port Refinement": {
     "prefix": "type-port",
@@ -293,8 +293,8 @@
     "prefix": "protocol",
     "body": [
       "type ${1:Name} is protocol {",
-      "\tfn ${2:method}(&self${3:, params}) -> ${4:ReturnType};",
-      "}"
+      "\tfn ${2:method}(&self${3:, value: Int}) -> ${4:ReturnType};",
+      "};"
     ],
     "description": "Protocol (trait) definition"
   },
@@ -304,7 +304,7 @@
       "type ${1:Iterator} is protocol {",
       "\ttype Item;",
       "\tfn ${2:next}(&mut self) -> Maybe<Self.Item>;",
-      "}"
+      "};"
     ],
     "description": "Protocol with associated type"
   },
@@ -312,7 +312,7 @@
     "prefix": "context-protocol",
     "body": [
       "context protocol ${1:Name} {",
-      "\tfn ${2:method}(&self${3:, params}) -> ${4:ReturnType};",
+      "\tfn ${2:method}(&self${3:, value: Int}) -> ${4:ReturnType};",
       "}"
     ],
     "description": "Dual-kind context protocol"
@@ -321,7 +321,7 @@
     "prefix": "impl",
     "body": [
       "implement ${1:Protocol} for ${2:Type} {",
-      "\tfn ${3:method}(${4:params}) -> ${5:ReturnType} {",
+      "\tfn ${3:method}(${4:value: Int}) -> ${5:ReturnType} {",
       "\t\t${0:// implementation}",
       "\t}",
       "}"
@@ -332,7 +332,7 @@
     "prefix": "impl-inherent",
     "body": [
       "implement ${1:Type} {",
-      "\tfn ${2:method}(${3:params}) -> ${4:ReturnType} {",
+      "\tfn ${2:method}(${3:value: Int}) -> ${4:ReturnType} {",
       "\t\t${0:// implementation}",
       "\t}",
       "}"
@@ -342,8 +342,8 @@
   "Implement Generic": {
     "prefix": "impl-generic",
     "body": [
-      "implement<${1:T}> ${2:Protocol} for ${3:Type}<${1:T}> {",
-      "\tfn ${4:method}(${5:params}) -> ${6:ReturnType} {",
+      "implement<${1:T}> ${2:Protocol} for ${3:Type}<$1> {",
+      "\tfn ${4:method}(${5:value: Int}) -> ${6:ReturnType} {",
       "\t\t${0:// implementation}",
       "\t}",
       "}"
@@ -353,9 +353,9 @@
   "Implement with Bounds": {
     "prefix": "impl-where",
     "body": [
-      "implement<${1:T}> ${2:Protocol} for ${3:Type}<${1:T}>",
-      "where ${1:T}: ${4:Bound} {",
-      "\tfn ${5:method}(${6:params}) -> ${7:ReturnType} {",
+      "implement<${1:T}> ${2:Protocol} for ${3:Type}<$1>",
+      "where $1: ${4:Bound} {",
+      "\tfn ${5:method}(${6:value: Int}) -> ${7:ReturnType} {",
       "\t\t${0:// implementation}",
       "\t}",
       "}"
@@ -367,7 +367,7 @@
     "body": [
       "@specialize",
       "implement ${1:Protocol} for ${2:Type} {",
-      "\tfn ${3:method}(${4:params}) -> ${5:ReturnType} {",
+      "\tfn ${3:method}(${4:value: Int}) -> ${5:ReturnType} {",
       "\t\t${0:// specialized implementation}",
       "\t}",
       "}"
@@ -379,7 +379,7 @@
     "prefix": "context",
     "body": [
       "context ${1:Name} {",
-      "\tfn ${2:method}(${3:params}) -> ${4:ReturnType};",
+      "\tfn ${2:method}(${3:value: Int}) -> ${4:ReturnType};",
       "}"
     ],
     "description": "Context (dependency) definition"
@@ -388,7 +388,7 @@
     "prefix": "context-async",
     "body": [
       "async context ${1:Name} {",
-      "\tasync fn ${2:method}(${3:params}) -> ${4:ReturnType};",
+      "\tasync fn ${2:method}(${3:value: Int}) -> ${4:ReturnType};",
       "}"
     ],
     "description": "Async context definition"
@@ -532,8 +532,8 @@
     "prefix": "match-maybe",
     "body": [
       "match ${1:maybe_value} {",
-      "\tSome(${2:x}) => ${3:// handle Some},",
-      "\tNone => ${4:// handle None},",
+      "\tSome(${2:x}) => { $3 },",
+      "\tNone => { $4 },",
       "}"
     ],
     "description": "Match on Maybe<T>"
@@ -542,8 +542,8 @@
     "prefix": "match-result",
     "body": [
       "match ${1:result_value} {",
-      "\tOk(${2:x}) => ${3:// handle Ok},",
-      "\tErr(${4:e}) => ${5:// handle Err},",
+      "\tOk(${2:x}) => { $3 },",
+      "\tErr(${4:e}) => { $5 },",
       "}"
     ],
     "description": "Match on Result<T, E>"
@@ -597,7 +597,7 @@
       "try {",
       "\t${1:// code that may fail}",
       "} recover {",
-      "\t${2:err} => ${3:// handle error},",
+      "\t${2:err} => { $3 },",
       "}"
     ],
     "description": "Try-recover"
@@ -619,7 +619,7 @@
       "try {",
       "\t${1:// code that may fail}",
       "} recover {",
-      "\t${2:err} => ${3:// handle error},",
+      "\t${2:err} => { $3 },",
       "} finally {",
       "\t${4:// cleanup}",
       "}"
@@ -695,8 +695,8 @@
     "prefix": "select",
     "body": [
       "select {",
-      "\t${1:result_a} = ${2:future_a}.await => ${3:// handle A},",
-      "\t${4:result_b} = ${5:future_b}.await => ${6:// handle B},",
+      "\t${1:result_a} = ${2:future_a}.await => { $3 },",
+      "\t${4:result_b} = ${5:future_b}.await => { $6 },",
       "}"
     ],
     "description": "Race multiple futures"
@@ -729,7 +729,7 @@
     "prefix": "map",
     "body": [
       "let ${1:name}: Map<${2:K}, ${3:V}> = {",
-      "\t${4:key} => ${5:value},",
+      "\t${4:key}: ${5:value}",
       "};"
     ],
     "description": "Map literal"
@@ -765,21 +765,21 @@
   "Result Value": {
     "prefix": "result",
     "body": [
-      "let ${1:name}: Result<${2:Ok}, ${3:Err}> = Ok(${4:value});"
+      "let ${1:name}: Result<${2:Int}, ${3:Text}> = Ok(${4:42});"
     ],
     "description": "Result<T, E> binding"
   },
   "Heap Allocation": {
     "prefix": "heap",
     "body": [
-      "let ${1:name}: Heap<${2:T}> = Heap(${3:value});"
+      "let ${1:name}: Heap<${2:T}> = Heap.new(${3:value});"
     ],
     "description": "Heap-owned box (unique)"
   },
   "Shared Reference": {
     "prefix": "shared",
     "body": [
-      "let ${1:name}: Shared<${2:T}> = Shared(${3:value});"
+      "let ${1:name}: Shared<${2:T}> = Shared.new(${3:value});"
     ],
     "description": "Atomically reference-counted share"
   },
@@ -877,8 +877,9 @@
   "Theorem": {
     "prefix": "theorem",
     "body": [
-      "theorem ${1:name}(${2:params}) -> ${3:Prop} {",
-      "\t${4:// proof term or tactic}",
+      "theorem ${1:name}(${2:x}: ${3:Int}): ${4:$2 == $2}",
+      "proof {",
+      "\t${5:exact(@builtin_refl($2))};",
       "}"
     ],
     "description": "Theorem"
@@ -886,8 +887,9 @@
   "Lemma": {
     "prefix": "lemma",
     "body": [
-      "lemma ${1:name}(${2:params}) -> ${3:Prop} {",
-      "\t${4:// proof term or tactic}",
+      "lemma ${1:name}(${2:x}: ${3:Int}): ${4:$2 == $2}",
+      "proof {",
+      "\t${5:exact(@builtin_refl($2))};",
       "}"
     ],
     "description": "Lemma"
@@ -895,7 +897,7 @@
   "Axiom": {
     "prefix": "axiom",
     "body": [
-      "axiom ${1:name}(${2:params}) -> ${3:Prop};"
+      "axiom ${1:name}(${2:x: Int}) ensures ${3:proposition};"
     ],
     "description": "Axiom declaration"
   },
@@ -915,8 +917,8 @@
     "body": [
       "calc {",
       "\t${1:lhs}",
-      "\t== { by ${2:lemma} } ${3:rhs1}",
-      "\t== { by ${4:lemma} } ${5:rhs2}",
+      "\t== { by ${2:justification} } ${3:rhs1}",
+      "\t== { by ${4:justification} } ${5:rhs2}",
       "}"
     ],
     "description": "Calculational proof chain"
@@ -938,7 +940,7 @@
   "Tactic Declaration": {
     "prefix": "tactic",
     "body": [
-      "tactic ${1:name}(${2:params}) {",
+      "tactic ${1:name}(${2:goal: Expr}) {",
       "\t${3:// tactic body}",
       "}"
     ],
@@ -1131,7 +1133,7 @@
     "prefix": "html",
     "body": [
       "html#\"\"\"",
-      "<${1:tag}>${2:content}</${1:tag}>",
+      "<${1:tag}>${2:content}</$1>",
       "\"\"\""
     ],
     "description": "HTML tagged literal"
@@ -1203,7 +1205,7 @@
     "prefix": "resource",
     "body": [
       "let ${1:resource} = ${2:acquire}()?;",
-      "defer ${3:release}(${1:resource});",
+      "defer ${3:release}($1);",
       "${0:// use resource}"
     ],
     "description": "Resource acquisition with deferred cleanup"
@@ -1253,7 +1255,7 @@
   "Spec Reference": {
     "prefix": "spec",
     "body": [
-      "// Spec: docs/detailed/${1:XX}-${2:topic}.md#${3:section}"
+      "// Spec: ${1:Reference} §${2:section}"
     ],
     "description": "Specification reference"
   }
