@@ -5,6 +5,16 @@ All notable changes to the Verum VS Code extension will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0]
+
+- Fixed declaration scopes, nested comments, interpolation, embedded languages and snippet defaults.
+- Retained lexical colours when semantic highlighting is active and added live switching without a window reload.
+- Removed duplicate symbol queries. Limited token history and background work during rapid edits and server restarts.
+- Updated the profile dashboard and Architecture view for small sidebars, delayed responses and document changes.
+- Replaced the extension emblem and provided distinct light and dark file marks.
+- Updated the language client, build tools and regression suites. This version requires VS Code 1.150 or newer.
+- Restored the editor's Find in Files shortcut. Use the standard Format Document action for Verum formatting.
+
 ## [0.3.0] - 2026-04-20
 
 ### Developer-tooling overhaul — full alignment with spec §§1-6

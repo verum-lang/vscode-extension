@@ -16,9 +16,7 @@ eslint.config.mjs
 esbuild.js
 verify.sh
 package-lock.json
-IMPLEMENTATION.md
 DASHBOARD_README.md
-QUICKSTART.md
 **/*.vsix
 
 tests/**

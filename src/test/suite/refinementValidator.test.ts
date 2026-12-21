@@ -1,105 +1,95 @@
 import * as vscode from 'vscode';
-import { describe, it, expect } from './index';
+import { strict as assert } from 'node:assert';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import * as path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { describe, it } from './index';
 
-describe('Refinement Validator Test Suite', () => {
-    it('Recognizes Verum documents independently of an LSP server', async () => {
-        // Create a test document
-        const content = `
-fn divide(x: Int, y: Int) -> Int {
-    x / y
+async function waitFor<T>(name: string, probe: () => Promise<T>, accepts: (value: T) => boolean): Promise<T> {
+    const deadline = Date.now() + 15000;
+    do {
+        const value = await probe();
+        if (accepts(value)) { return value; }
+        await delay(75);
+    } while (Date.now() < deadline);
+    throw new Error('Timed out waiting for ' + name);
 }
-`;
-        const doc = await vscode.workspace.openTextDocument({
-            language: 'verum',
-            content: content
-        });
 
-        // Note: Full diagnostics testing requires LSP server to be running
-        // This test verifies the infrastructure is in place
-        expect(doc.languageId).toBe('verum');
+describe('Verum documents', () => {
+    it('recognizes an unsaved Verum buffer with the language server disabled', async () => {
+        const doc = await vscode.workspace.openTextDocument({ language: 'verum', content: 'fn identity(x: Int) -> Int { x }' });
+        assert.equal(doc.languageId, 'verum');
     });
 
-    it('Diagnostic collection should exist', () => {
-        // Diagnostics are published through LSP
-        // This test verifies the diagnostic infrastructure
-        const diagnostics = vscode.languages.getDiagnostics();
-        expect(Array.isArray(diagnostics)).toBe(true);
-    });
-});
-
-describe('Quick Fix Test Suite', () => {
-    it('Code action kinds should be registered', async () => {
-        // Verify code action provider is registered for Verum
-        const languages = await vscode.languages.getLanguages();
-        expect(languages).toContain('verum');
-    });
-});
-
-describe('Counterexample Display Test Suite', () => {
-    it('Counterexample data structure should be valid', () => {
-        // Test counterexample interface
-        interface CounterexampleData {
-            variable: string;
-            value: string;
-            type: string;
-            constraint: string;
-            violationReason: string;
-            trace?: Array<{
-                line: number;
-                operation: string;
-                value: string;
-                explanation: string;
-            }>;
-        }
-
-        const testCounterexample: CounterexampleData = {
-            variable: 'x',
-            value: '0',
-            type: 'Int{i != 0}',
-            constraint: 'i != 0',
-            violationReason: '0 does not satisfy i != 0',
-            trace: [
-                {
-                    line: 8,
-                    operation: 'assignment',
-                    value: '0',
-                    explanation: 'x is assigned 0'
+    const binary = process.env.VERUM_TEST_SERVER;
+    if (!binary) { return; }
+    it('updates semantic tokens across edits, configuration changes and server restarts', async () => {
+        const options = vscode.workspace.getConfiguration('verum.lsp');
+        const semantic = vscode.workspace.getConfiguration('verum.semanticHighlighting');
+        const target = vscode.ConfigurationTarget.Global;
+        const temp = await mkdtemp(path.join(tmpdir(), 'verum-editor-'));
+        const uri = vscode.Uri.file(path.join(temp, 'subject.vr'));
+        const read = async () => vscode.commands.executeCommand<vscode.SemanticTokens | undefined>(
+            'vscode.provideDocumentSemanticTokens', uri);
+        const legend = async () => vscode.commands.executeCommand<vscode.SemanticTokensLegend | undefined>(
+            'vscode.provideDocumentSemanticTokensLegend', uri);
+        const expectTokens = () => waitFor('semantic tokens', read, value => !!value?.data.length);
+        try {
+            await writeFile(uri.fsPath, 'fn identity(x: Int) -> Int { x }\n');
+            const doc = await vscode.workspace.openTextDocument(uri);
+            assert.equal(doc.languageId, 'verum');
+            await vscode.window.showTextDocument(doc);
+            await options.update('serverPath', binary, target);
+            await options.update('enable', true, target);
+            const types = await waitFor('LSP registration', legend, Boolean);
+            assert.ok(types);
+            const data = (await expectTokens())!.data;
+            const names = [];
+            for (let i = 0; i < data.length; i += 5) { names.push(types.tokenTypes[data[i + 3]]); }
+            assert.ok(names.includes('function'), JSON.stringify(names));
+            assert.ok(!names.includes('operator') && !names.includes('keyword'));
+            const edits = Number(process.env.VERUM_TEST_EDITS || 60);
+            const latency: number[] = [];
+            assert.ok(Number.isSafeInteger(edits) && edits >= 10);
+            for (let index = 0; index < edits; index++) {
+                const edit = new vscode.WorkspaceEdit();
+                edit.replace(uri, doc.lineAt(0).range, 'fn identity' + index + '(x: Int) -> Int { x }');
+                assert.ok(await vscode.workspace.applyEdit(edit));
+                if ((index + 1) % 10 === 0) {
+                    const start = performance.now();
+                    const current = (await expectTokens())!.data;
+                    latency.push(performance.now() - start);
+                    assert.equal(current[1], 3);
+                    assert.equal(current[2], ('identity' + index).length);
                 }
-            ]
-        };
-
-        expect(testCounterexample.variable).toBe('x');
-        expect(testCounterexample.value).toBe('0');
-        expect(testCounterexample.trace && testCounterexample.trace.length > 0).toBe(true);
-    });
-});
-
-describe('Quick Fix Categories Test Suite', () => {
-    it('All 6 quick fix categories should be supported', () => {
-        // Per spec 25-developer-tooling.md Section 3.4
-        const quickFixKinds = [
-            'runtime_check',       // Wrap with Result<T, E>
-            'inline_refinement',   // Add refinement to parameter
-            'sigma_type',          // Convert to dependent pair
-            'assertion',           // Add runtime assertion
-            'weaken_refinement',   // Relax constraint
-            'promote_to_checked'   // Use &checked reference
-        ];
-
-        expect(quickFixKinds.length).toBe(6);
-
-        // Verify each category is a non-empty string
-        for (const kind of quickFixKinds) {
-            expect(typeof kind === 'string' && kind.length > 0).toBe(true);
+            }
+            const samples = latency.slice().sort((a, b) => a - b);
+            console.log('Token latency (ms)', JSON.stringify({
+                n: samples.length,
+                median: samples[Math.floor(samples.length / 2)],
+                p95: samples[Math.ceil(samples.length * 0.95) - 1],
+                max: samples[samples.length - 1],
+            }));
+            assert.ok(await doc.save());
+            await semantic.update('enable', false, target);
+            await waitFor('TextMate-only mode', read, value => !value?.data.length);
+            assert.ok(await legend(), 'Switching highlighting should keep the server registered');
+            await semantic.update('enable', true, target);
+            await expectTokens();
+            await Promise.all(Array.from({ length: 5 }, () => vscode.commands.executeCommand('verum.restartLanguageServer')));
+            await expectTokens();
+            await options.update('enable', false, target);
+            await waitFor('LSP shutdown', legend, value => !value);
+            await options.update('enable', true, target);
+            await expectTokens();
+            console.log('Verified ' + edits + ' editor changes and live LSP transitions');
+        } finally {
+            await options.update('enable', false, target);
+            await semantic.update('enable', undefined, target);
+            await options.update('serverPath', undefined, target);
+            await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+            await rm(temp, { recursive: true, force: true });
         }
-    });
-
-    it('Quick fix impact levels should be valid', () => {
-        const impactLevels = ['safe', 'breaking', 'unsafe'];
-
-        expect(impactLevels.length).toBe(3);
-        expect(impactLevels).toContain('safe');
-        expect(impactLevels).toContain('breaking');
-        expect(impactLevels).toContain('unsafe');
     });
 });

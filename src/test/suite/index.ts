@@ -1,3 +1,4 @@
+import * as vscode from 'vscode';
 import * as path from 'path';
 import { pathToFileURL } from 'node:url';
 import { readdir } from 'node:fs/promises';
@@ -157,6 +158,7 @@ async function runSuites(): Promise<{ passed: number; failed: number }> {
 }
 
 export async function run(): Promise<void> {
+    await vscode.workspace.getConfiguration('verum.lsp').update('enable', false, vscode.ConfigurationTarget.Global);
     const testsRoot = path.resolve(__dirname, '.');
 
     // Import all test files
