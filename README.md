@@ -13,6 +13,10 @@ Edit and run Verum scripts, navigate projects and inspect diagnostics in VS Code
 
 ## Highlighting
 
+After migrating from MaxSereda.verum-language, run **Developer: Reload Window** in each window that had the old extension running. Duplicate Run buttons indicate that both extensions are still contributing commands.
+
+If an older language server sends shifted symbol positions after a proof declaration, the editor keeps local syntax colours and logs the first invalid position in **Output → Verum Language Server**. The next valid response restores semantic colours automatically.
+
 TextMate colours declarations, nested comments, formatted strings and tagged literals locally. The language server adds symbol roles and checked or unsafe modifiers when the active theme supports semantic highlighting. Set `verum.semanticHighlighting.enable` to `false` to work with the grammar alone while keeping other server features. Set `verum.lsp.enable` to `false` to disable the server entirely. Both switches apply without reloading the window.
 
 The grammar recovers from an unfinished ordinary string when the next line looks like a declaration. Use a triple-quoted literal for multiline text containing source code. Tokenization is a visual aid. Use the compiler to check source validity.

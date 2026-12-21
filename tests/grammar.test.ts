@@ -45,6 +45,39 @@ function line(source: string, state = textmate.INITIAL) {
 }
 
 describe('TextMate scopes before and without semantic tokens', () => {
+    it('keeps signatures, proof steps and subsequent code distinct in multiline documents', () => {
+        const attr = line('@verify(certified)');
+        const proof = line('public theorem bounded(', attr.state);
+        expect(proof.scopes('bounded')).toContain('entity.name.function.definition.verum');
+        const param = line('    m: Int, other: fn(Int, Int) -> Bool,', proof.state);
+        expect(param.scopes('m:')).toContain('variable.parameter.verum');
+        expect(param.scopes('Int')).toContain('support.type.primitive.verum');
+        const goal = line('    n: Int, ): (m >= 2) -> check(m, n)', param.state);
+        expect(goal.scopes('n:')).toContain('variable.parameter.verum');
+        expect(goal.scopes('check')).toContain('entity.name.function.verum');
+        expect(goal.scopes('m >=')).toContain('variable.other.verum');
+        expect(goal.state.equals(root)).toBe(true);
+        const step = line('    have h: check(1, 2) by smt;', goal.state);
+        expect(step.scopes('h:')).toContain('variable.other.definition.verum');
+        expect(step.scopes('smt')).toContain('support.function.tactic.verum');
+        expect(line('proof by reflexivity').scopes('reflexivity')).toContain('support.function.tactic.verum');
+        expect(line('let reflexivity = 1;').scopes('reflexivity')).toContain('variable.other.definition.verum');
+        const fn = line('public pure fn pair<T>(a: T, b: T) -> T { pick(a, b) }', step.state);
+        expect(fn.scopes('T>')).toContain('entity.name.type.verum');
+        expect(fn.scopes('a:')).toContain('variable.parameter.verum');
+        expect(fn.scopes('pick')).toContain('entity.name.function.verum');
+        expect(fn.state.equals(root)).toBe(true);
+    });
+
+    it('resumes after a partial signature and never marks call labels or record fields as parameters', () => {
+        const partial = line('public theorem partial(x: Int,');
+        const next = line('public pure fn safe(n: Int) -> Bool { ok(name: n) }', partial.state);
+        expect(next.scopes('safe')).toContain('entity.name.function.definition.verum');
+        expect(next.scopes('n:')).toContain('variable.parameter.verum');
+        expect(next.scopes('name:')).not.toContain('variable.parameter.verum');
+        expect(next.state.equals(root)).toBe(true);
+        expect(line('type Point is { x: Int };').scopes('x:')).not.toContain('variable.parameter.verum');
+    });
     it('distinguishes declarations, calls, references, generics and records', () => {
         const { scopes } = line('public fn перевод<T>(a: &checked T, b: &unsafe T) { print(copy(a)); b.first(); }');
         expect(scopes('перевод')).toContain('entity.name.function.definition.verum');

@@ -8,9 +8,11 @@ For a live language-server test, set `VERUM_TEST_SERVER` to the absolute Verum C
 
 ## Data flow
 
+Set `VERUM_TEST_PROOF_SOURCE` to a local proof file with at least two declarations to exercise the compiled extension on a disposable copy. With a known affected language server, set `VERUM_TEST_LEGACY=1` to require a cleared semantic overlay for that document. Both modes check recovery on a subsequent valid document change.
+
 - The language contribution points to `syntaxes/verum.tmLanguage.json`. The grammar tests use real TextMate state stacks and the Oniguruma WebAssembly engine. Check grammar and snippet changes against Verum’s published grammar and scanner.
 - `src/extension.ts` owns one server session. The controller serializes startup and disposal. The watcher and state listener live for one session. Editor symbols reuse the Outline response. Diagnostic changes update the status bar independently.
-- `src/highlighting.ts` applies LSP edits to the original integer stream, then recomputes relative positions while filtering lexical colours. Only full documents populate history. The cache holds one revision per document, up to 32 documents and 4 MiB. A missing revision requests a complete result.
+- `src/highlighting.ts` applies LSP edits to the original integer stream, validates positions against the current document and recomputes relative positions while filtering lexical colours. Invalid responses clear the overlay and leave no delta base. Only full documents populate history. The cache holds one revision per document, up to 32 documents and 4 MiB. A missing revision requests a complete result.
 - `src/architecture.ts` validates snapshot identity with the document version and source hash. At most two outstanding snapshots and one pending refresh are allowed per connected view.
 - `src/dashboardWebview.ts` waits for the webview to report readiness, coalesces pending updates and ignores actions tied to old reports. The profile wire format uses microseconds for analysis and nanoseconds for estimated CBGR costs.
 - `src/debugAdapter.ts` starts the CLI with the DAP stdio transport. Tasks use distinct process arguments for the CLI path, target file and flags.

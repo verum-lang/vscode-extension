@@ -262,6 +262,44 @@
     "declarations": {
       "patterns": [
         {
+          "comment": "Bind parameters only in a declaration. Nested callables and default values keep their own delimiters.",
+          "begin": "\\b(?:(fn\\*?)|(theorem|lemma|corollary|axiom|tactic))\\s+([\\p{L}\\p{Nl}_]\\w*)\\s*(<[^<>(){};]*>\\s*)?(\\()",
+          "end": "(\\))|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:fn\\*?|type|theorem|lemma|corollary|axiom|tactic)\\s+[\\p{L}\\p{Nl}_])",
+          "beginCaptures": {
+            "1": { "name": "keyword.other.reserved.verum" },
+            "2": { "name": "keyword.declaration.proof.verum" },
+            "3": { "name": "entity.name.function.definition.verum" },
+            "4": { "patterns": [{ "include": "$self" }] },
+            "5": { "name": "punctuation.brackets.round.verum" }
+          },
+          "endCaptures": { "1": { "name": "punctuation.brackets.round.verum" } },
+          "patterns": [
+            {
+              "name": "variable.parameter.verum",
+              "match": "\\b[\\p{L}\\p{Nl}_]\\w*(?=\\s*:(?!:))"
+            },
+            { "include": "#nested-parentheses" },
+            { "include": "#nested-braces" },
+            { "include": "$self" }
+          ]
+        },
+        {
+          "match": "\\b(have)\\s+([\\p{L}\\p{Nl}_]\\w*)\\s*(:)(?!:)",
+          "captures": {
+            "1": { "name": "keyword.other.tactic.verum" },
+            "2": { "name": "variable.other.definition.verum" },
+            "3": { "name": "punctuation.separator.type.verum" }
+          }
+        },
+        {
+          "comment": "A named tactic follows by. The same name may be an ordinary identifier elsewhere.",
+          "match": "\\b(by)\\s+([\\p{L}\\p{Nl}_]\\w*)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.tactic.verum" },
+            "2": { "name": "support.function.tactic.verum" }
+          }
+        },
+        {
           "match": "\\b(fn\\*?)\\s+([\\p{L}\\p{Nl}_]\\w*)\\b",
           "captures": {
             "1": { "name": "keyword.other.reserved.verum" },

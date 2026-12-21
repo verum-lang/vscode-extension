@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { strict as assert } from 'node:assert';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -49,6 +49,49 @@ describe('Verum documents', () => {
             for (let i = 0; i < data.length; i += 5) { names.push(types.tokenTypes[data[i + 3]]); }
             assert.ok(names.includes('function'), JSON.stringify(names));
             assert.ok(!names.includes('operator') && !names.includes('keyword'));
+
+            // Exercise a file-backed proof document. Only the disposable test file receives edits.
+            const source = process.env.VERUM_TEST_PROOF_SOURCE;
+            const proof = source ? await readFile(source, 'utf8') : [
+                '@verify(certified)',
+                'public theorem same(x: Int): x == x { proof by reflexivity }',
+                'public pure fn next(x: Int) -> Int { x }',
+                '',
+            ].join('\n');
+            const replace = async (content: string) => {
+                const edit = new vscode.WorkspaceEdit();
+                edit.replace(uri, new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), content);
+                assert.ok(await vscode.workspace.applyEdit(edit));
+            };
+            const checkProof = async () => {
+                const tokens = await read();
+                assert.ok(tokens, 'No response for proof document');
+                if (process.env.VERUM_TEST_LEGACY === '1') {
+                    assert.equal(tokens.data.length, 0, 'An invalid response must clear the semantic layer');
+                    return;
+                }
+                let line = 0;
+                let column = 0;
+                const functions = new Set<string>();
+                for (let i = 0; i < tokens.data.length; i += 5) {
+                    const [delta, offset, length, kind] = tokens.data.subarray(i, i + 4);
+                    line += delta;
+                    column = (delta ? 0 : column) + offset;
+                    const name = doc.lineAt(line).text.slice(column, column + length);
+                    assert.equal(name.length, length);
+                    if (types.tokenTypes[kind] === 'function') { functions.add(name); }
+                }
+                const declarations = Array.from(proof.matchAll(/^\s*(?:public\s+)?(?:pure\s+)?(?:theorem|fn)\s+(\w+)/gm));
+                assert.ok(declarations.length >= 2);
+                for (const [, name] of declarations) { assert.ok(functions.has(name), 'Missing ' + name); }
+            };
+            await replace(proof);
+            await checkProof();
+            await replace('// 🌱\n' + proof);
+            await checkProof();
+            await replace('fn identity(x: Int) -> Int { x }\n');
+            assert.deepEqual((await expectTokens())!.data, data);
+
             const edits = Number(process.env.VERUM_TEST_EDITS || 60);
             const latency: number[] = [];
             assert.ok(Number.isSafeInteger(edits) && edits >= 10);

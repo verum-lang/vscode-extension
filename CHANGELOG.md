@@ -5,6 +5,12 @@ All notable changes to the Verum VS Code extension will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1]
+
+- Preserve TextMate highlighting if an older server assigns symbols to punctuation or returns invalid UTF-16 ranges. Resume semantic colouring on the next valid response.
+- Highlight typed parameters, named proof steps and tactics in single-line and multiline declarations.
+- Explain how to recover when the previous Verum Language Support extension still owns the editor window.
+
 ## [0.4.0]
 
 - Fixed declaration scopes, nested comments, interpolation, embedded languages and snippet defaults.

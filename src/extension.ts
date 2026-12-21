@@ -16,7 +16,7 @@ import {
 } from 'vscode-languageclient/node';
 
 import { SessionController, Session } from './session';
-import { applyTokenEdits, symbolTokens, TokenHistory } from './highlighting';
+import { applyTokenEdits, invalidToken, symbolTokens, TokenHistory } from './highlighting';
 import { DashboardWebviewProvider, ProfileData, profileSummary } from './dashboardWebview';
 import { refinementJudgment } from './analysis';
 import { ArchitectureProvider } from './architecture';
@@ -140,13 +140,32 @@ let architecture: ArchitectureProvider | undefined;
 
 let controller: SessionController<Session>;
 const tokenHistory = new TokenHistory<vscode.TextDocument>();
+const invalidHighlights = new WeakSet<vscode.TextDocument>();
 let pendingProfile: vscode.CancellationTokenSource | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
+    // A removed extension can still own the view until this window reloads.
+    // Detect the conflict before creating another client or status bar.
+    const legacy = vscode.extensions.getExtension('MaxSereda.verum-language');
+    if (legacy?.isActive) {
+        reportLegacyConflict();
+        return;
+    }
+    try {
+        registerDashboard(context);
+    } catch (error) {
+        dashboardProvider?.dispose();
+        dashboardProvider = undefined;
+        if (!(error instanceof Error) ||
+            !error.message.includes("View provider for 'verum.profileDashboard' already registered")) {
+            throw error;
+        }
+        reportLegacyConflict();
+        return;
+    }
     outputChannel = vscode.window.createOutputChannel('Verum Language Server', { log: true });
     context.subscriptions.push(outputChannel);
     createStatusBarItems(context);
-    registerDashboard(context);
     registerCommands(context);
     registerTaskProvider(context);
     registerTerminalLinkProvider(context);
@@ -191,6 +210,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 export async function deactivate(): Promise<void> {
     pendingProfile?.cancel();
     await controller?.close();
+}
+
+function reportLegacyConflict(): void {
+    void vscode.window.showWarningMessage(
+        'Another Verum extension is still running. Disable Verum Language Support by MaxSereda if installed, then reload this window to start Verum for VS Code.',
+        'Show Extensions', 'Reload Window',
+    ).then(action => {
+        if (action === 'Show Extensions') { void vscode.commands.executeCommand('workbench.extensions.search', '@installed verum'); }
+        if (action === 'Reload Window') { void vscode.commands.executeCommand('workbench.action.reloadWindow'); }
+    });
 }
 
 function reportServerError(error: unknown): void {
@@ -279,9 +308,22 @@ async function highlight(server: LanguageClient, doc: vscode.TextDocument, token
     if (!tokens) { return null; }
     const data = 'data' in tokens ? tokens.data : base && applyTokenEdits(base, tokens.edits);
     if (!data) { return mode === 'edits' ? full() : null; }
-    const id = mode === 'range' ? undefined : tokenHistory.remember(doc, tokens.resultId, data);
     const legend = server.initializeResult?.capabilities.semanticTokensProvider?.legend.tokenTypes;
-    return new vscode.SemanticTokens(legend ? symbolTokens(data, legend) : data, id);
+    const bad = legend && invalidToken(data, legend, doc);
+    if (!legend || bad) {
+        if (mode !== 'range') { tokenHistory.drop(doc); }
+        if (!invalidHighlights.has(doc)) {
+            const reason = bad ? 'invalid token at ' + (bad.line + 1) + ':' + (bad.column + 1) : 'missing legend';
+            outputChannel.warn('Verum semantic highlighting: ' + reason + '. Using TextMate for this response. Check the Verum language server version.');
+            invalidHighlights.add(doc);
+        }
+        // An empty replacement clears the previous overlay. Do not give the
+        // editor a result ID for a stream we cannot use as a delta base.
+        return new vscode.SemanticTokens(new Uint32Array());
+    }
+    if (mode !== 'range') { invalidHighlights.delete(doc); }
+    const id = mode === 'range' ? undefined : tokenHistory.remember(doc, tokens.resultId, data);
+    return new vscode.SemanticTokens(symbolTokens(data, legend), id);
 }
 
 function createSession(): Session | undefined {

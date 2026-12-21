@@ -3,6 +3,45 @@
 // interpolated strings and tagged literals. Only layer symbol information over it.
 const lexical = new Set(['comment', 'string', 'regexp', 'number', 'operator', 'keyword']);
 
+type DocumentLines = { readonly lineCount: number; lineAt(line: number): { readonly text: string } };
+
+// LSP coordinates can be well-formed but refer to different lexemes after
+// parser recovery. A shifted stream is unsafe to overlay even on later lines
+// that happen to contain another identifier in the same position.
+export function invalidToken(data: Uint32Array, legend: readonly string[], doc: DocumentLines) {
+    const name = /(?<![\p{ID_Continue}])[_\p{ID_Start}]\p{ID_Continue}*(?!\p{ID_Continue})/uy;
+    let line = 0;
+    let column = 0;
+    let previousEnd = 0;
+    let text: string | undefined;
+    for (let i = 0; i < data.length; i += 5) {
+        if (data[i]) {
+            line += data[i];
+            column = previousEnd = 0;
+            text = undefined;
+        }
+        column += data[i + 1];
+        const size = data[i + 2];
+        const type = legend[data[i + 3]];
+        if (i + 4 >= data.length || !type || !size || line >= doc.lineCount || column < previousEnd) {
+            return { line, column };
+        }
+        previousEnd = column + size;
+        text ??= doc.lineAt(line).text;
+        // A Unicode sticky regexp can back up one code unit when lastIndex
+        // points into a surrogate pair. Reject split characters explicitly.
+        const first = text.charCodeAt(column);
+        const last = text.charCodeAt(previousEnd - 1);
+        if (previousEnd > text.length || (first >= 0xdc00 && first <= 0xdfff) ||
+            (last >= 0xd800 && last <= 0xdbff)) { return { line, column }; }
+        if (lexical.has(type)) { continue; }
+        if (type === 'decorator' && size === 1 && text[column] === '@') { continue; }
+        name.lastIndex = column;
+        if (!name.test(text) || name.lastIndex !== previousEnd) { return { line, column }; }
+    }
+    return undefined;
+}
+
 export function symbolTokens(data: Uint32Array, legend: readonly string[]): Uint32Array {
     if (data.length % 5 !== 0) { return new Uint32Array(); }
     const keep = legend.map(type => !lexical.has(type));
