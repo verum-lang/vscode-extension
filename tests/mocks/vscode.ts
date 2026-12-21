@@ -17,12 +17,26 @@ export class TreeItem {
 }
 export const TreeItemCollapsibleState = { None: 0, Collapsed: 1 };
 export class Range { constructor(readonly startLine: number, readonly startCharacter: number, readonly endLine: number, readonly endCharacter: number) {} }
-export const Uri = { parse: (value: string) => ({ toString: () => value, scheme: 'file' }) };
-export const events = { active: new EventEmitter<void>(), change: new EventEmitter<{ document: unknown }>(), close: new EventEmitter<void>(), disk: new EventEmitter<void>() };
-export const views: { message?: string; dispose: () => void }[] = [];
+export const Uri = {
+    joinPath: (uri: { toString: () => string }, ...path: string[]) => [uri.toString(), ...path].join('/'),
+    parse: (value: string) => ({ toString: () => value, scheme: 'file' }),
+};
+export const events = { active: new EventEmitter<void>(), change: new EventEmitter<{ document: unknown; contentChanges: unknown[] }>(), close: new EventEmitter<unknown>(), disk: new EventEmitter<void>() };
+class MockTreeView {
+    message = '';
+    visible = true;
+    private readonly visibility = new EventEmitter<{ visible: boolean }>();
+    readonly onDidChangeVisibility = this.visibility.event;
+    setVisible(visible: boolean) {
+        this.visible = visible;
+        this.visibility.fire({ visible });
+    }
+    dispose() { this.visibility.dispose(); }
+}
+export const views: MockTreeView[] = [];
 export const window: { activeTextEditor?: { document: unknown }; onDidChangeActiveTextEditor: typeof events.active.event; createTreeView: () => typeof views[number] } = {
     onDidChangeActiveTextEditor: events.active.event,
-    createTreeView() { const view = { message: '', dispose() {} }; views.push(view); return view; },
+    createTreeView() { const view = new MockTreeView(); views.push(view); return view; },
 };
 export const workspace = {
     createFileSystemWatcher: () => ({ dispose() {}, onDidChange: events.disk.event, onDidCreate: new EventEmitter<void>().event, onDidDelete: new EventEmitter<void>().event }),
