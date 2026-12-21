@@ -42,26 +42,39 @@ export function invalidToken(data: Uint32Array, legend: readonly string[], doc: 
     return undefined;
 }
 
-export function symbolTokens(data: Uint32Array, legend: readonly string[]): Uint32Array {
+type Position = { line: number; character: number };
+type Interval = { start: Position; end: Position };
+
+export function symbolTokens(data: Uint32Array, legend: readonly string[], range?: Interval): Uint32Array {
     if (data.length % 5 !== 0) { return new Uint32Array(); }
+    if (range && (range.start.line > range.end.line ||
+        (range.start.line === range.end.line && range.start.character >= range.end.character))) {
+        return new Uint32Array();
+    }
     const keep = legend.map(type => !lexical.has(type));
     const result = new Uint32Array(data.length);
     let length = 0;
-    let lines = 0;
-    let columns = 0;
+    let line = 0, column = 0;
+    let previousLine = 0, previousColumn = 0;
     for (let i = 0; i < data.length; i += 5) {
         const dl = data[i];
-        lines += dl;
-        columns = (dl ? 0 : columns) + data[i + 1];
+        line += dl;
+        column = (dl ? 0 : column) + data[i + 1];
+        if (range) {
+            if (line > range.end.line || (line === range.end.line && column >= range.end.character)) { break; }
+            if (line < range.start.line ||
+                (line === range.start.line && column + data[i + 2] <= range.start.character)) { continue; }
+        }
         if (!keep[data[i + 3]] || !data[i + 2]) { continue; }
-        result[length++] = lines;
-        result[length++] = columns;
+        result[length++] = line - previousLine;
+        result[length++] = line === previousLine ? column - previousColumn : column;
         result[length++] = data[i + 2];
         result[length++] = data[i + 3];
         result[length++] = data[i + 4];
-        lines = columns = 0;
+        previousLine = line;
+        previousColumn = column;
     }
-    return result.subarray(0, length);
+    return range ? result.slice(0, length) : result.subarray(0, length);
 }
 
 type Edit = { start: number; deleteCount: number; data?: Uint32Array };
@@ -101,13 +114,18 @@ export function applyTokenEdits(base: Uint32Array, edits: readonly Edit[]): Uint
 // History is optional. If a buffer has been evicted the next request starts
 // from full data. Keep at most one revision per open document.
 export class TokenHistory<Key extends object> {
-    private readonly entries = new Map<Key, { id: string; data: Uint32Array }>();
+    private readonly entries = new Map<Key, { id: string; version?: number; data: Uint32Array }>();
     private used = 0;
     constructor(private readonly byteLimit = 4 * 1024 * 1024, private readonly maxDocuments = 32) {}
 
     get(key: Key, id: string): Uint32Array | undefined {
         const entry = this.entries.get(key);
         return entry?.id === id ? entry.data : undefined;
+    }
+
+    current(key: Key, version: number) {
+        const entry = this.entries.get(key);
+        return entry?.version === version ? entry : undefined;
     }
 
     drop(key: Key): void {
@@ -120,7 +138,7 @@ export class TokenHistory<Key extends object> {
         this.used = 0;
     }
 
-    remember(key: Key, id: string | undefined, data: Uint32Array): string | undefined {
+    remember(key: Key, id: string | undefined, data: Uint32Array, version?: number): string | undefined {
         this.drop(key);
         if (!id || data.byteLength > this.byteLimit || this.maxDocuments <= 0) { return; }
         while (this.entries.size >= this.maxDocuments || this.used + data.byteLength > this.byteLimit) {
@@ -128,7 +146,7 @@ export class TokenHistory<Key extends object> {
         }
         const owned = data.buffer.byteLength > data.byteLength ? data.slice() : data;
         this.used += owned.byteLength;
-        this.entries.set(key, { id, data: owned });
+        this.entries.set(key, { id, version, data: owned });
         return id;
     }
 }

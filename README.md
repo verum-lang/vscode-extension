@@ -19,6 +19,8 @@ If an older language server sends shifted symbol positions after a proof declara
 
 TextMate colours declarations, nested comments, formatted strings and tagged literals locally. The language server adds symbol roles and checked or unsafe modifiers when the active theme supports semantic highlighting. Set `verum.semanticHighlighting.enable` to `false` to work with the grammar alone while keeping other server features. Set `verum.lsp.enable` to `false` to disable the server entirely. Both switches apply without reloading the window.
 
+If symbol colours lag when you have several files open, check which CLI the editor starts. Older versions run workspace lint once per saved tab and can delay edits. After updating the CLI, run **Verum: Restart Language Server**. The extension and CLI are installed separately.
+
 The grammar recovers from an unfinished ordinary string when the next line looks like a declaration. Use a triple-quoted literal for multiline text containing source code. Tokenization is a visual aid. Use the compiler to check source validity.
 
 ## Explore a project

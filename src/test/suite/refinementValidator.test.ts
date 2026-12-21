@@ -85,8 +85,23 @@ describe('Verum documents', () => {
                 assert.ok(declarations.length >= 2);
                 for (const [, name] of declarations) { assert.ok(functions.has(name), 'Missing ' + name); }
             };
+            // Pushed compiler diagnostics must arrive and clear even when no
+            // second project analysis is requested via textDocument/diagnostic.
+            if (process.env.VERUM_TEST_LEGACY !== '1') {
+                const errors = async () => vscode.languages.getDiagnostics(uri)
+                    .filter(d => d.severity === vscode.DiagnosticSeverity.Error);
+                await replace('fn identity(x: Int) -> Int { x');
+                await waitFor('compiler error', errors, list => list.length > 0);
+                await replace('fn identity(x: Int) -> Int { x }\n');
+                await waitFor('compiler error cleared', errors, list => list.length === 0);
+                assert.deepEqual((await expectTokens())!.data, data);
+            }
             await replace(proof);
             await checkProof();
+            const concurrent = await Promise.all(Array.from({ length: 8 }, read));
+            for (const response of concurrent) {
+                assert.deepEqual(response?.data, concurrent[0]?.data);
+            }
             await replace('// 🌱\n' + proof);
             await checkProof();
             await replace('fn identity(x: Int) -> Int { x }\n');

@@ -45,6 +45,21 @@ function line(source: string, state = textmate.INITIAL) {
 }
 
 describe('TextMate scopes before and without semantic tokens', () => {
+    it('preserves capture priority on crowded lines and at Unicode word boundaries', () => {
+        const text = ' '.repeat(3) + 'true Some Maybe Tensor List Heap Bool Future custom_while publicized Intλ Δelta _';
+        const row = line(text);
+        for (const [word, scope] of Object.entries({
+            true: 'constant.language.boolean', Some: 'constant.language.option', Maybe: 'support.type.option',
+            Tensor: 'support.type.tensor', List: 'support.type.collection', Heap: 'support.type.memory',
+            Bool: 'support.type.primitive', Future: 'support.type.concurrency', 'Δelta': 'entity.name.type',
+        })) {
+            expect(row.scopes(word)).toContain(scope + '.verum');
+        }
+        expect(row.scopes('custom_while')).not.toContain('keyword.control.verum');
+        expect(row.scopes('publicized')).not.toContain('storage.modifier.visibility.verum');
+        expect(row.scopes('Intλ')).not.toContain('support.type.primitive.verum');
+    });
+
     it('keeps signatures, proof steps and subsequent code distinct in multiline documents', () => {
         const attr = line('@verify(certified)');
         const proof = line('public theorem bounded(', attr.state);

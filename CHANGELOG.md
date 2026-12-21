@@ -5,6 +5,12 @@ All notable changes to the Verum VS Code extension will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2]
+
+- Reuse validated colours for the current document revision and share concurrent semantic requests. Editing a document cancels superseded work.
+- Match keyword and type groups in fewer TextMate scans, including in proofs and long expressions.
+- Use Verum's pushed diagnostics to avoid asking the same server to recheck the project twice. Update the Verum CLI as well to get background workspace lint improvements.
+
 ## [0.4.1]
 
 - Preserve TextMate highlighting if an older server assigns symbols to punctuation or returns invalid UTF-16 ranges. Resume semantic colouring on the next valid response.
@@ -151,7 +157,7 @@ through a `Send + Sync` `SmtWorkerHandle` backed by `mpsc::sync_channel`
 await boundary, which lets tower-lsp's `.custom_method` register the
 handlers — previously they failed the router's `Future: Send` bound
 and fell through to `MethodNotFound`. See
-[tooling/lsp.md → Custom verum/* JSON-RPC methods — architecture](../../website/docs/tooling/lsp.md).
+[the Verum language server documentation](https://verum-lang.org/docs/tooling/lsp/).
 
 ### Removed
 

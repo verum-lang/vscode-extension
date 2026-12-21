@@ -15,6 +15,7 @@ import {
     InlayHintRequest,
 } from 'vscode-languageclient/node';
 
+import { HighlightRequests } from './highlightRequests';
 import { SessionController, Session } from './session';
 import { applyTokenEdits, invalidToken, symbolTokens, TokenHistory } from './highlighting';
 import { DashboardWebviewProvider, ProfileData, profileSummary } from './dashboardWebview';
@@ -140,6 +141,17 @@ let architecture: ArchitectureProvider | undefined;
 
 let controller: SessionController<Session>;
 const tokenHistory = new TokenHistory<vscode.TextDocument>();
+let tokenRefresh: vscode.Disposable | undefined;
+const highlights = new HighlightRequests<vscode.TextDocument, vscode.SemanticTokens | null | undefined>();
+function resetHighlights(): void {
+    highlights.clear();
+    tokenHistory.clear();
+}
+function stopHighlights(): void {
+    tokenRefresh?.dispose();
+    tokenRefresh = undefined;
+    resetHighlights();
+}
 const invalidHighlights = new WeakSet<vscode.TextDocument>();
 let pendingProfile: vscode.CancellationTokenSource | undefined;
 
@@ -176,9 +188,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         architecture,
         vscode.workspace.onDidChangeConfiguration(configurationChanged),
         vscode.window.onDidChangeActiveTextEditor(resetEditor),
-        vscode.workspace.onDidCloseTextDocument(doc => tokenHistory.drop(doc)),
+        vscode.workspace.onDidCloseTextDocument(doc => {
+            highlights.cancel(doc);
+            tokenHistory.drop(doc);
+        }),
         vscode.workspace.onDidChangeTextDocument(event => {
-            if (event.contentChanges.length && event.document === vscode.window.activeTextEditor?.document) {
+            if (!event.contentChanges.length) { return; }
+            highlights.cancel(event.document);
+            if (event.document === vscode.window.activeTextEditor?.document) {
                 pendingProfile?.cancel();
                 symbolCountItem.hide();
             }
@@ -260,7 +277,7 @@ function configurationChanged(event: vscode.ConfigurationChangeEvent): void {
         return;
     }
     if (!client?.isRunning()) { return; }
-    if (event.affectsConfiguration('verum.semanticHighlighting.enable')) { tokenHistory.clear(); }
+    if (event.affectsConfiguration('verum.semanticHighlighting.enable')) { resetHighlights(); }
     const refresh = new Set<vscode.EventEmitter<void>>();
     for (const doc of vscode.workspace.textDocuments) {
         if (doc.languageId !== 'verum') { continue; }
@@ -293,37 +310,57 @@ function sendSettings(target: LanguageClient): void {
 }
 
 async function highlight(server: LanguageClient, doc: vscode.TextDocument, token: vscode.CancellationToken,
-                         provide: () => vscode.ProviderResult<vscode.SemanticTokens | vscode.SemanticTokensEdits>,
-                         mode: 'full' | 'range' | 'edits', previousId?: string) {
+                         provide: (request: vscode.CancellationToken) =>
+                             vscode.ProviderResult<vscode.SemanticTokens | vscode.SemanticTokensEdits>,
+                         mode: 'full' | 'range' | 'edits', previousId?: string, range?: vscode.Range) {
     const enabled = () => vscode.workspace.getConfiguration('verum.semanticHighlighting', doc.uri).get('enable', true);
     const version = doc.version;
+    const stale = () => token.isCancellationRequested || doc.isClosed || doc.version !== version || client !== server;
+    if (stale()) { return null; }
     if (!enabled()) { return new vscode.SemanticTokens(new Uint32Array()); }
+    tokenRefresh ??= server.getFeature(SemanticTokensRegistrationType.method).getProvider(doc)
+        ?.onDidChangeSemanticTokensEmitter.event(resetHighlights);
+    const legend = server.initializeResult?.capabilities.semanticTokensProvider?.legend.tokenTypes;
+    // Only complete, validated document streams can satisfy another request.
+    // Keep the unfiltered vector for server deltas, never an editor-owned view.
+    const cached = tokenHistory.current(doc, version);
+    if (cached && legend) {
+        return new vscode.SemanticTokens(symbolTokens(cached.data, legend, range), range ? undefined : cached.id);
+    }
     const base = previousId ? tokenHistory.get(doc, previousId) : undefined;
     const full = () => server.getFeature(SemanticTokensRegistrationType.method).getProvider(doc)
         ?.full?.provideDocumentSemanticTokens(doc, token);
     if (mode === 'edits' && !base) { return full(); }
-    const tokens = await provide();
-    if (token.isCancellationRequested || doc.isClosed || doc.version !== version || client !== server) { return null; }
-    if (!enabled()) { return new vscode.SemanticTokens(new Uint32Array()); }
-    if (!tokens) { return null; }
-    const data = 'data' in tokens ? tokens.data : base && applyTokenEdits(base, tokens.edits);
-    if (!data) { return mode === 'edits' ? full() : null; }
-    const legend = server.initializeResult?.capabilities.semanticTokensProvider?.legend.tokenTypes;
-    const bad = legend && invalidToken(data, legend, doc);
-    if (!legend || bad) {
-        if (mode !== 'range') { tokenHistory.drop(doc); }
-        if (!invalidHighlights.has(doc)) {
-            const reason = bad ? 'invalid token at ' + (bad.line + 1) + ':' + (bad.column + 1) : 'missing legend';
-            outputChannel.warn('Verum semantic highlighting: ' + reason + '. Using TextMate for this response. Check the Verum language server version.');
-            invalidHighlights.add(doc);
+    const load = async (request: vscode.CancellationToken) => {
+        if (request.isCancellationRequested) { return null; }
+        const tokens = await provide(request);
+        if (request.isCancellationRequested || doc.isClosed || doc.version !== version || client !== server) { return null; }
+        if (!enabled()) { return new vscode.SemanticTokens(new Uint32Array()); }
+        if (!tokens) { return null; }
+        const data = 'data' in tokens ? tokens.data : base && applyTokenEdits(base, tokens.edits);
+        if (!data) { return mode === 'edits' ? undefined : null; }
+        const bad = legend && invalidToken(data, legend, doc);
+        if (!legend || bad) {
+            if (mode !== 'range') { tokenHistory.drop(doc); }
+            if (!invalidHighlights.has(doc)) {
+                const reason = bad ? 'invalid token at ' + (bad.line + 1) + ':' + (bad.column + 1) : 'missing legend';
+                outputChannel.warn('Verum semantic highlighting: ' + reason + '. Using TextMate for this response. Check the Verum language server version.');
+                invalidHighlights.add(doc);
+            }
+            // An empty replacement clears the previous overlay. Do not give the
+            // editor a result ID for a stream we cannot use as a delta base.
+            return new vscode.SemanticTokens(new Uint32Array());
         }
-        // An empty replacement clears the previous overlay. Do not give the
-        // editor a result ID for a stream we cannot use as a delta base.
-        return new vscode.SemanticTokens(new Uint32Array());
-    }
-    if (mode !== 'range') { invalidHighlights.delete(doc); }
-    const id = mode === 'range' ? undefined : tokenHistory.remember(doc, tokens.resultId, data);
-    return new vscode.SemanticTokens(symbolTokens(data, legend), id);
+        if (mode !== 'range') { invalidHighlights.delete(doc); }
+        const id = mode === 'range' ? undefined : tokenHistory.remember(doc, tokens.resultId, data, version);
+        return new vscode.SemanticTokens(symbolTokens(data, legend), id);
+    };
+    if (mode === 'range') { return load(token); }
+    const response = await highlights.run(doc, version, token, load);
+    if (stale()) { return null; }
+    // A malformed delta cannot be applied. Retry only after the shared
+    // request has settled so a full request never joins its own promise.
+    return response === undefined ? full() : response;
 }
 
 function createSession(): Session | undefined {
@@ -349,12 +386,21 @@ function createSession(): Session | undefined {
         revealOutputChannelOn: RevealOutputChannelOn.Never,
         initializationOptions: initial,
         middleware: {
+            // Verum publishes compiler findings and saved-file lint for all
+            // affected documents. Pulling the compiler projection again on
+            // every keypress repeats project analysis and duplicates errors.
+            provideDiagnostics: (doc, previousId, token, next) => {
+                const init = server.initializeResult;
+                if (init?.serverInfo?.name === 'verum-lsp' &&
+                    init.capabilities.diagnosticProvider?.identifier === 'verum') { return undefined; }
+                return next(doc, previousId, token);
+            },
             provideDocumentSemanticTokens: (doc, token, next) =>
-                highlight(server, doc, token, () => next(doc, token), 'full'),
+                highlight(server, doc, token, request => next(doc, request), 'full'),
             provideDocumentSemanticTokensEdits: (doc, previousId, token, next) =>
-                highlight(server, doc, token, () => next(doc, previousId, token), 'edits', previousId),
+                highlight(server, doc, token, request => next(doc, previousId, request), 'edits', previousId),
             provideDocumentRangeSemanticTokens: (doc, range, token, next) =>
-                highlight(server, doc, token, () => next(doc, range, token), 'range'),
+                highlight(server, doc, token, request => next(doc, range, request), 'range', undefined, range),
             provideDocumentSymbols: async (doc, token, next) => {
                 const version = doc.version;
                 const symbols = await next(doc, token);
@@ -409,7 +455,7 @@ function createSession(): Session | undefined {
                 statusBarItem.tooltip = 'Starting Verum language server';
                 break;
             case State.Stopped:
-                tokenHistory.clear();
+                stopHighlights();
                 statusBarItem.text = '$(warning) Verum';
                 statusBarItem.tooltip = 'Verum language server stopped. Click to restart.';
                 statusBarItem.command = 'verum.restartLanguageServer';
@@ -429,7 +475,7 @@ function createSession(): Session | undefined {
             client = undefined;
             pendingProfile?.cancel();
             state.dispose();
-            tokenHistory.clear();
+            stopHighlights();
             watcher.dispose();
             symbolCountItem.hide();
             architecture?.refresh();

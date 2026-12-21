@@ -8,8 +8,13 @@ export class EventEmitter<T> {
     dispose() { this.listeners.clear(); }
 }
 export class CancellationTokenSource {
-    token = { isCancellationRequested: false };
-    cancel() { this.token.isCancellationRequested = true; }
+    private readonly cancelled = new EventEmitter<void>();
+    token = { isCancellationRequested: false, onCancellationRequested: this.cancelled.event };
+    cancel() {
+        if (this.token.isCancellationRequested) { return; }
+        this.token.isCancellationRequested = true;
+        this.cancelled.fire();
+    }
     dispose() { /* The mock retains the token for delayed response controls. */ }
 }
 export class TreeItem {

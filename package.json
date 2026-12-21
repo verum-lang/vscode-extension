@@ -2,7 +2,7 @@
   "name": "verum-vscode",
   "displayName": "Verum for VS Code",
   "description": "Verum editing, script and project tasks, semantic highlighting, diagnostics, language server and debugger integration.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "publisher": "MaximSereda",
   "license": "MIT",
   "repository": {
