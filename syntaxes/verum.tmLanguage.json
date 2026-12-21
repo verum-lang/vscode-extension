@@ -6,7 +6,6 @@
   "patterns": [
     { "include": "#comments" },
     { "include": "#attributes" },
-    { "include": "#doc-comments" },
     { "include": "#mount-statement" },
     { "include": "#module-statement" },
     { "include": "#type-def-head" },
@@ -19,17 +18,26 @@
     { "include": "#byte-strings" },
     { "include": "#strings" },
     { "include": "#chars" },
+    { "include": "#declarations" },
     { "include": "#keywords" },
     { "include": "#types" },
     { "include": "#refinements" },
     { "include": "#numbers" },
     { "include": "#operators" },
     { "include": "#functions" },
-    { "include": "#punctuation" }
+    { "include": "#punctuation" },
+    {
+      "name": "variable.other.verum",
+      "match": "\\b[\\p{L}\\p{Nl}_]\\w*\\b"
+    }
   ],
   "repository": {
     "comments": {
       "patterns": [
+        {
+          "name": "comment.line.shebang.verum",
+          "match": "\\A\\x{FEFF}?#!.*$"
+        },
         {
           "name": "comment.line.documentation.verum",
           "match": "///.*$"
@@ -39,32 +47,33 @@
           "match": "//!.*$"
         },
         {
+          "name": "comment.line.spec-reference.verum",
+          "match": "//\\s*(SAFETY|Spec|NOTE|FIXME|TODO|XXX|HACK|WARNING):.*$"
+        },
+        {
           "name": "comment.line.double-slash.verum",
           "match": "//.*$"
         },
+        { "include": "#block-comments" }
+      ]
+    },
+    "block-comments": {
+      "patterns": [
         {
           "name": "comment.block.documentation.verum",
-          "begin": "/\\*\\*",
+          "begin": "/\\*(?=[*!])",
           "end": "\\*/",
           "patterns": [
-            {
-              "match": "\\*\\*/",
-              "name": "comment.block.verum"
-            }
+            { "include": "#block-comments" }
           ]
         },
         {
           "name": "comment.block.verum",
           "begin": "/\\*",
-          "end": "\\*/"
-        }
-      ]
-    },
-    "doc-comments": {
-      "patterns": [
-        {
-          "name": "comment.line.spec-reference.verum",
-          "match": "//\\s*(SAFETY|Spec|NOTE|FIXME|TODO|XXX|HACK|WARNING):.*$"
+          "end": "\\*/",
+          "patterns": [
+            { "include": "#block-comments" }
+          ]
         }
       ]
     },
@@ -73,7 +82,7 @@
         {
           "comment": "Derive attribute: @derive(Copy, Clone, ...)",
           "begin": "(@derive)\\s*(\\()",
-          "end": "(\\))",
+          "end": "(\\))|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "entity.other.attribute-name.verum" },
             "2": { "name": "punctuation.section.attribute.begin.verum" }
@@ -86,13 +95,18 @@
               "name": "support.class.derive.verum",
               "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
             },
-            { "match": ",", "name": "punctuation.separator.verum" }
+            {
+              "match": ",",
+              "name": "punctuation.separator.verum"
+            },
+            { "include": "#nested-parentheses" },
+            { "include": "$self" }
           ]
         },
         {
           "comment": "Verify attribute: @verify(strategy)",
           "begin": "(@verify)\\s*(\\()",
-          "end": "(\\))",
+          "end": "(\\))|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "entity.other.attribute-name.verum" },
             "2": { "name": "punctuation.section.attribute.begin.verum" }
@@ -113,14 +127,14 @@
               "match": "[:=,]",
               "name": "punctuation.separator.verum"
             },
-            { "include": "#numbers" },
-            { "include": "#strings" }
+            { "include": "#nested-parentheses" },
+            { "include": "$self" }
           ]
         },
         {
           "comment": "Generic attribute with arguments: @name(args)",
-          "begin": "(@)([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
-          "end": "(\\))",
+          "begin": "(@)([\\p{L}\\p{Nl}_]\\w*)\\s*(\\()",
+          "end": "(\\))|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "punctuation.definition.attribute.verum" },
             "2": { "name": "entity.other.attribute-name.verum" },
@@ -130,27 +144,21 @@
             "1": { "name": "punctuation.section.attribute.end.verum" }
           },
           "patterns": [
-            { "include": "#strings" },
-            { "include": "#raw-multiline-strings" },
-            { "include": "#numbers" },
-            { "include": "#keywords" },
             {
               "name": "variable.parameter.attribute.verum",
               "match": "\\b[a-z_][a-zA-Z0-9_]*(?=\\s*[:=])"
             },
             {
-              "name": "entity.name.type.verum",
-              "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
-            },
-            {
               "match": "[:=,]",
               "name": "punctuation.separator.verum"
-            }
+            },
+            { "include": "#nested-parentheses" },
+            { "include": "$self" }
           ]
         },
         {
           "comment": "Plain attribute: @name",
-          "match": "(@)([A-Za-z_][A-Za-z0-9_]*)\\b",
+          "match": "(@)([\\p{L}\\p{Nl}_]\\w*)\\b",
           "captures": {
             "1": { "name": "punctuation.definition.attribute.verum" },
             "2": { "name": "entity.other.attribute-name.verum" }
@@ -162,8 +170,8 @@
       "patterns": [
         {
           "comment": "mount path.to.module.{A, B as C}",
-          "begin": "\\b(mount)\\s+",
-          "end": ";",
+          "begin": "\\b(mount|link)\\s+(?=[\\p{L}\\p{Nl}_.])",
+          "end": ";|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "keyword.control.import.verum" }
           },
@@ -171,19 +179,23 @@
             "0": { "name": "punctuation.terminator.verum" }
           },
           "patterns": [
+            { "include": "#comments" },
             {
               "name": "keyword.operator.rename.verum",
               "match": "\\b(as)\\b"
             },
             {
               "name": "entity.name.namespace.verum",
-              "match": "\\b[a-z_][a-zA-Z0-9_]*\\b(?!\\s*\\()"
+              "match": "\\b[\\p{Ll}\\p{Lo}_]\\w*\\b"
             },
             {
               "name": "entity.name.type.verum",
-              "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+              "match": "\\b\\p{Lu}\\w*\\b"
             },
-            { "match": "[.{},*]", "name": "punctuation.verum" }
+            {
+              "match": "[.{},*]",
+              "name": "punctuation.verum"
+            }
           ]
         }
       ]
@@ -191,12 +203,10 @@
     "module-statement": {
       "patterns": [
         {
-          "comment": "module a.b.c { ... } or module path;",
-          "match": "\\b(public|internal|protected)?\\s*(module)\\s+([a-z_][a-zA-Z0-9_.]*)",
+          "match": "\\b(module)\\s+([\\p{L}\\p{Nl}_]\\w*(?:\\.[\\p{L}\\p{Nl}_]\\w*)*)",
           "captures": {
-            "1": { "name": "storage.modifier.visibility.verum" },
-            "2": { "name": "keyword.declaration.module.verum" },
-            "3": { "name": "entity.name.namespace.verum" }
+            "1": { "name": "keyword.declaration.module.verum" },
+            "2": { "name": "entity.name.namespace.verum" }
           }
         }
       ]
@@ -204,13 +214,11 @@
     "type-def-head": {
       "patterns": [
         {
-          "comment": "type Name [is] ...",
-          "match": "\\b(public|internal|protected)?\\s*(type)\\s+(affine\\s+)?([A-Z][A-Za-z0-9_]*)",
+          "match": "\\b(type)\\s+(?:(affine|linear)\\s+)?([\\p{L}\\p{Nl}_]\\w*)\\b",
           "captures": {
-            "1": { "name": "storage.modifier.visibility.verum" },
-            "2": { "name": "keyword.declaration.type.verum" },
-            "3": { "name": "storage.modifier.type.verum" },
-            "4": { "name": "entity.name.type.definition.verum" }
+            "1": { "name": "keyword.declaration.type.verum" },
+            "2": { "name": "storage.modifier.type.verum" },
+            "3": { "name": "entity.name.type.definition.verum" }
           }
         }
       ]
@@ -242,11 +250,48 @@
       "patterns": [
         {
           "comment": "context [async] Name or async context Name",
-          "match": "\\b(context)\\s+(async\\s+)?([A-Z][A-Za-z0-9_]*)?",
+          "match": "\\b(context)\\s+(?:(async)\\s+)?(\\p{Lu}\\w*)",
           "captures": {
             "1": { "name": "keyword.declaration.context.verum" },
             "2": { "name": "keyword.control.async.verum" },
             "3": { "name": "entity.name.type.context.verum" }
+          }
+        }
+      ]
+    },
+    "declarations": {
+      "patterns": [
+        {
+          "match": "\\b(fn\\*?)\\s+([\\p{L}\\p{Nl}_]\\w*)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.reserved.verum" },
+            "2": { "name": "entity.name.function.definition.verum" }
+          }
+        },
+        {
+          "match": "\\b(theorem|lemma|corollary|axiom)\\s+([\\p{L}\\p{Nl}_]\\w*)\\b",
+          "captures": {
+            "1": { "name": "keyword.declaration.proof.verum" },
+            "2": { "name": "entity.name.function.definition.verum" }
+          }
+        },
+        {
+          "match": "\\b(let)\\s+(?:(mut)\\s+)?((?!mut\\b)[\\p{L}\\p{Nl}_]\\w*)\\b",
+          "captures": {
+            "1": { "name": "keyword.other.reserved.verum" },
+            "2": { "name": "storage.modifier.verum" },
+            "3": { "name": "variable.other.definition.verum" }
+          }
+        },
+        {
+          "name": "entity.name.function.member.verum",
+          "match": "(?<=\\.)(?!await\\b)[\\p{L}\\p{Nl}_]\\w*(?=\\s*\\()"
+        },
+        {
+          "match": "(&)\\s*(checked|unsafe)\\b",
+          "captures": {
+            "1": { "name": "keyword.operator.reference.verum" },
+            "2": { "name": "storage.modifier.reference.verum" }
           }
         }
       ]
@@ -266,7 +311,7 @@
         {
           "comment": "Control flow",
           "name": "keyword.control.verum",
-          "match": "\\b(if|else|match|return|for|while|loop|break|continue)\\b"
+          "match": "\\b(if|else|match|return|for|while|loop|break|continue|in|with)\\b"
         },
         {
           "comment": "Async / concurrency",
@@ -276,22 +321,17 @@
         {
           "comment": "Error-flow",
           "name": "keyword.control.error.verum",
-          "match": "\\b(try|recover|finally|ffi)\\b"
+          "match": "\\b(try|recover|finally|ffi|throw|extern)\\b"
         },
         {
           "comment": "Modifiers",
           "name": "storage.modifier.verum",
-          "match": "\\b(pub|mut|const|unsafe|pure)\\b"
+          "match": "\\b(pub|mut|const|unsafe|pure|checked|ref|move|volatile)\\b"
         },
         {
           "comment": "Visibility",
           "name": "storage.modifier.visibility.verum",
-          "match": "\\b(public|internal|protected)\\b"
-        },
-        {
-          "comment": "Reference tier",
-          "name": "storage.modifier.reference.verum",
-          "match": "(?<=&)(checked|unsafe)\\b"
+          "match": "\\b(public|internal|protected|private)\\b"
         },
         {
           "comment": "Type modifiers",
@@ -301,12 +341,12 @@
         {
           "comment": "Module keywords",
           "name": "keyword.declaration.module.verum",
-          "match": "\\b(module|mount|implement|context|protocol|extends|provide)\\b"
+          "match": "\\b(module|mount|implement|context|protocol|extends|provide|link)\\b"
         },
         {
           "comment": "Additional keywords",
           "name": "keyword.other.verum",
-          "match": "\\b(self|Self|super|crate|static|meta|some|result)\\b"
+          "match": "\\b(self|Self|super|crate|static|meta|some|result|cog|lift|inject|quote|as|view|unknown|typeof)\\b"
         },
         {
           "comment": "Verification contracts",
@@ -316,7 +356,7 @@
         {
           "comment": "Proof declarations",
           "name": "keyword.declaration.proof.verum",
-          "match": "\\b(theorem|lemma|axiom|corollary|proof|tactic)\\b"
+          "match": "\\b(theorem|lemma|axiom|corollary|proof|tactic|cofix|inductive|coinductive)\\b"
         },
         {
           "comment": "Proof tactics and combinators",
@@ -326,7 +366,7 @@
         {
           "comment": "Quantifiers",
           "name": "keyword.other.quantifier.verum",
-          "match": "\\b(forall|exists)\\b"
+          "match": "\\b(forall|exists|implies)\\b"
         },
         {
           "comment": "Boolean literals",
@@ -375,22 +415,22 @@
         {
           "comment": "Wildcard inference",
           "name": "support.type.wildcard.verum",
-          "match": "(?<![A-Za-z0-9_])_(?![A-Za-z0-9_])"
+          "match": "\\b_\\b"
         },
         {
           "comment": "User-defined type (PascalCase)",
           "name": "entity.name.type.verum",
-          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+          "match": "\\b\\p{Lu}\\w*\\b"
         }
       ]
     },
     "refinements": {
       "patterns": [
         {
-          "comment": "Refinement predicate: Type { self <op> ... }",
+          "comment": "Compact type predicates only. A colon or comparison inside a record or function body is not sufficient.",
           "name": "meta.refinement.verum",
-          "begin": "(?<=[A-Za-z0-9_>\\]\\)])\\s*\\{(?=\\s*(self|[a-zA-Z_].*:|[^}]*(self|&&|\\|\\||==|!=|<=|>=|<|>).*\\}))",
-          "end": "\\}",
+          "begin": "(?<=[\\w>\\]\\)])\\{(?=\\s*(?:(?:it|self)\\b|[\\p{L}\\p{Nl}_]\\w*\\s*(?:\\([^(){}]*\\)\\s*)?(?:==|!=|<=?|>=?|&&|\\|\\|)))",
+          "end": "\\}|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "0": { "name": "punctuation.section.refinement.begin.verum" }
           },
@@ -400,20 +440,10 @@
           "patterns": [
             {
               "name": "variable.language.self.verum",
-              "match": "\\bself\\b"
+              "match": "\\b(?:self|it)\\b"
             },
-            {
-              "name": "keyword.operator.logical.verum",
-              "match": "(==|!=|<=|>=|<|>|&&|\\|\\||!|=>)"
-            },
-            { "include": "#keywords" },
-            { "include": "#numbers" },
-            { "include": "#strings" },
-            { "include": "#functions" },
-            {
-              "name": "variable.other.refinement.verum",
-              "match": "\\b[a-z_][a-zA-Z0-9_]*\\b"
-            }
+            { "include": "#nested-braces" },
+            { "include": "$self" }
           ]
         }
       ]
@@ -421,110 +451,90 @@
     "tagged-literals": {
       "patterns": [
         {
-          "comment": "SQL tagged literal (single line or raw multiline)",
-          "name": "string.tagged.sql.verum",
-          "contentName": "meta.embedded.block.sql",
-          "begin": "\\b(sql)(#)(\"\"\"|\")",
-          "end": "\\3",
+          "comment": "Use the captured tag as the embedded language for tags matching a VS Code language ID.",
+          "name": "string.tagged.$1.verum",
+          "contentName": "meta.embedded.block.$1",
+          "begin": "\\b(sql|html|json|yaml|xml|css|lua)(#)(?=\")",
+          "end": "(?<=\")|^",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
-          },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
+            "2": { "name": "punctuation.definition.tag.verum" }
           },
           "patterns": [
-            { "include": "#tagged-interpolation" }
+            { "include": "#tagged-body" }
           ]
         },
         {
-          "comment": "Regex tagged literal",
-          "name": "string.tagged.regexp.verum",
-          "contentName": "meta.embedded.block.regex",
-          "begin": "\\b(rx|re|regex)(#)(\"\"\"|\")",
-          "end": "\\3",
-          "beginCaptures": {
-            "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
-          },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
-          }
-        },
-        {
-          "comment": "JSON / JSON5 tagged literal",
-          "name": "string.tagged.json.verum",
-          "contentName": "meta.embedded.block.json",
-          "begin": "\\b(json|json5|yaml|toml|xml|csv)(#)(\"\"\"|\")",
-          "end": "\\3",
-          "beginCaptures": {
-            "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
-          },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
-          },
-          "patterns": [
-            { "include": "#tagged-interpolation" }
-          ]
-        },
-        {
-          "comment": "HTML tagged literal",
-          "name": "string.tagged.html.verum",
-          "contentName": "meta.embedded.block.html",
-          "begin": "\\b(html)(#)(\"\"\"|\")",
-          "end": "\\3",
-          "beginCaptures": {
-            "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
-          },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
-          },
-          "patterns": [
-            { "include": "#tagged-interpolation" }
-          ]
-        },
-        {
-          "comment": "Shell / scripting tagged literals",
+          "comment": "Tagged script literal",
           "name": "string.tagged.script.verum",
-          "begin": "\\b(sh|css|lua|asm)(#)(\"\"\"|\")",
-          "end": "\\3",
+          "contentName": "meta.embedded.block.shellscript",
+          "begin": "\\b(sh)(#)(?=\")",
+          "end": "(?<=\")|^",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
-          },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
+            "2": { "name": "punctuation.definition.tag.verum" }
           },
           "patterns": [
-            { "include": "#tagged-interpolation" }
+            { "include": "#tagged-body" }
+          ]
+        },
+        {
+          "comment": "Tagged json5 literal",
+          "name": "string.tagged.json5.verum",
+          "contentName": "meta.embedded.block.jsonc",
+          "begin": "\\b(json5)(#)(?=\")",
+          "end": "(?<=\")|^",
+          "beginCaptures": {
+            "1": { "name": "entity.name.tag.verum" },
+            "2": { "name": "punctuation.definition.tag.verum" }
+          },
+          "patterns": [
+            { "include": "#tagged-body" }
+          ]
+        },
+        {
+          "comment": "Tagged regexp literal",
+          "name": "string.tagged.regexp.verum",
+          "begin": "\\b(rx|re|regex)(#)(?=\")",
+          "end": "(?<=\")|^",
+          "beginCaptures": {
+            "1": { "name": "entity.name.tag.verum" },
+            "2": { "name": "punctuation.definition.tag.verum" }
+          },
+          "patterns": [
+            { "include": "#tagged-body" }
           ]
         },
         {
           "comment": "Query-language tagged literals",
           "name": "string.tagged.query.verum",
-          "begin": "\\b(gql|graphql|cypher|sparql)(#)(\"\"\"|\")",
-          "end": "\\3",
+          "begin": "\\b(gql|graphql|cypher|sparql)(#)(?=\")",
+          "end": "(?<=\")|^",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.verum" },
-            "2": { "name": "punctuation.definition.tag.verum" },
-            "3": { "name": "punctuation.definition.string.begin.verum" }
+            "2": { "name": "punctuation.definition.tag.verum" }
           },
-          "endCaptures": {
-            "0": { "name": "punctuation.definition.string.end.verum" }
-          }
+          "patterns": [
+            { "include": "#tagged-body" }
+          ]
         },
         {
           "comment": "Generic tagged literal (any identifier + # + string)",
           "name": "string.tagged.other.verum",
-          "begin": "\\b([a-z_][a-zA-Z0-9_]*)(#)(\"\"\"|\")",
-          "end": "\\3",
+          "begin": "\\b([\\p{L}\\p{Nl}_]\\w*)(#)(?=\")",
+          "end": "(?<=\")|^",
+          "beginCaptures": {
+            "1": { "name": "entity.name.tag.verum" },
+            "2": { "name": "punctuation.definition.tag.verum" }
+          },
+          "patterns": [
+            { "include": "#tagged-body" }
+          ]
+        },
+        {
+          "name": "string.tagged.composite.verum",
+          "begin": "\\b([\\p{L}\\p{Nl}_]\\w*)(#)(\\[)",
+          "end": "\\]|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.verum" },
             "2": { "name": "punctuation.definition.tag.verum" },
@@ -534,6 +544,70 @@
             "0": { "name": "punctuation.definition.string.end.verum" }
           },
           "patterns": [
+            { "include": "#numbers" }
+          ]
+        },
+        {
+          "name": "string.tagged.composite.verum",
+          "begin": "\\b([\\p{L}\\p{Nl}_]\\w*)(#)(\\()",
+          "end": "\\)|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
+          "beginCaptures": {
+            "1": { "name": "entity.name.tag.verum" },
+            "2": { "name": "punctuation.definition.tag.verum" },
+            "3": { "name": "punctuation.definition.string.begin.verum" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.verum" }
+          },
+          "patterns": [
+            { "include": "#numbers" }
+          ]
+        },
+        {
+          "name": "string.tagged.composite.verum",
+          "begin": "\\b([\\p{L}\\p{Nl}_]\\w*)(#)(\\{)",
+          "end": "\\}|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
+          "beginCaptures": {
+            "1": { "name": "entity.name.tag.verum" },
+            "2": { "name": "punctuation.definition.tag.verum" },
+            "3": { "name": "punctuation.definition.string.begin.verum" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.verum" }
+          },
+          "patterns": [
+            { "include": "#numbers" }
+          ]
+        }
+      ]
+    },
+    "tagged-body": {
+      "comment": "Consume the quoted body inside its language-specific scope. Backslashes escape quotes only in plain strings.",
+      "patterns": [
+        {
+          "begin": "\"\"\"",
+          "end": "\"\"\"(?!\")",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.verum" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.verum" }
+          },
+          "patterns": [
+            { "include": "#tagged-interpolation" }
+          ]
+        },
+        {
+          "begin": "\"",
+          "end": "\"|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
+          "beginCaptures": {
+            "0": { "name": "punctuation.definition.string.begin.verum" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.verum" }
+          },
+          "patterns": [
+            { "include": "#escapes" },
             { "include": "#tagged-interpolation" }
           ]
         }
@@ -544,7 +618,7 @@
         {
           "name": "meta.interpolation.verum",
           "begin": "\\$\\{",
-          "end": "\\}",
+          "end": "\\}|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "0": { "name": "punctuation.section.interpolation.begin.verum" }
           },
@@ -552,12 +626,10 @@
             "0": { "name": "punctuation.section.interpolation.end.verum" }
           },
           "patterns": [
-            { "include": "#keywords" },
-            { "include": "#numbers" },
-            { "include": "#strings" },
-            { "include": "#operators" },
-            { "include": "#functions" }
-          ]
+            { "include": "#nested-braces" },
+            { "include": "$self" }
+          ],
+          "contentName": "meta.embedded.inline.verum"
         }
       ]
     },
@@ -566,8 +638,8 @@
         {
           "comment": "Format string triple-quoted: f\"\"\"...{expr}...\"\"\"",
           "name": "string.quoted.interpolated.triple.verum",
-          "begin": "\\b(f|fmt)(\"\"\")",
-          "end": "\"\"\"",
+          "begin": "\\b(f|fmt|sh|rx|sql|html|uri|url|json|xml|yaml|gql)(\"\"\")",
+          "end": "\"\"\"(?!\")",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.interpolated.verum" },
             "2": { "name": "punctuation.definition.string.begin.verum" }
@@ -582,8 +654,8 @@
         {
           "comment": "Format string single-line: f\"...{expr}...\"",
           "name": "string.quoted.interpolated.verum",
-          "begin": "\\b(f|fmt)(\")",
-          "end": "\"",
+          "begin": "\\b(f|fmt|sh|rx|sql|html|uri|url|json|xml|yaml|gql)(\")",
+          "end": "\"|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "1": { "name": "entity.name.tag.interpolated.verum" },
             "2": { "name": "punctuation.definition.string.begin.verum" }
@@ -592,19 +664,8 @@
             "0": { "name": "punctuation.definition.string.end.verum" }
           },
           "patterns": [
-            { "include": "#fstring-interpolation" },
-            {
-              "name": "constant.character.escape.verum",
-              "match": "\\\\[nrt0abfv\\\\\"']"
-            },
-            {
-              "name": "constant.character.escape.hex.verum",
-              "match": "\\\\x[0-9a-fA-F]{2}"
-            },
-            {
-              "name": "constant.character.escape.unicode.verum",
-              "match": "\\\\u\\{[0-9a-fA-F]+\\}"
-            }
+            { "include": "#escapes" },
+            { "include": "#fstring-interpolation" }
           ]
         }
       ]
@@ -612,9 +673,13 @@
     "fstring-interpolation": {
       "patterns": [
         {
+          "name": "constant.character.escape.brace.verum",
+          "match": "\\{\\{|\\}\\}"
+        },
+        {
           "name": "meta.interpolation.verum",
           "begin": "\\{",
-          "end": "\\}",
+          "end": "\\}|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "0": { "name": "punctuation.section.interpolation.begin.verum" }
           },
@@ -623,17 +688,36 @@
           },
           "patterns": [
             {
-              "comment": "Format specifier after colon",
               "name": "support.other.format-spec.verum",
-              "match": ":[^}]*"
+              "match": ":[\\p{L}0-9.<>^+\\- #]*(?=\\})"
             },
-            { "include": "#keywords" },
-            { "include": "#numbers" },
-            { "include": "#strings" },
-            { "include": "#operators" },
-            { "include": "#functions" }
-          ]
+            { "include": "#nested-braces" },
+            { "include": "$self" }
+          ],
+          "contentName": "meta.embedded.inline.verum"
         }
+      ]
+    },
+    "nested-parentheses": {
+      "begin": "\\(",
+      "end": "\\)|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
+      "captures": {
+        "0": { "name": "punctuation.brackets.round.verum" }
+      },
+      "patterns": [
+        { "include": "#nested-parentheses" },
+        { "include": "$self" }
+      ]
+    },
+    "nested-braces": {
+      "begin": "\\{",
+      "end": "\\}|^(?=(?:pub(?:lic)?|fn|type|theorem|lemma|module|mount|implement)\\s+\\w)",
+      "captures": {
+        "0": { "name": "punctuation.brackets.curly.verum" }
+      },
+      "patterns": [
+        { "include": "#nested-braces" },
+        { "include": "$self" }
       ]
     },
     "raw-multiline-strings": {
@@ -642,7 +726,7 @@
           "comment": "Raw multiline string \"\"\"...\"\"\"",
           "name": "string.quoted.triple.verum",
           "begin": "\"\"\"",
-          "end": "\"\"\"",
+          "end": "\"\"\"(?!\")",
           "beginCaptures": {
             "0": { "name": "punctuation.definition.string.begin.verum" }
           },
@@ -658,7 +742,7 @@
           "comment": "Byte string b\"...\"",
           "name": "string.quoted.byte.verum",
           "begin": "\\bb\"",
-          "end": "\"",
+          "end": "\"|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "0": { "name": "punctuation.definition.string.begin.verum" }
           },
@@ -681,10 +765,10 @@
     "strings": {
       "patterns": [
         {
-          "comment": "Regular single-line string",
+          "comment": "Escaped text can span lines. Resynchronize an unfinished literal at the next declaration.",
           "name": "string.quoted.double.verum",
           "begin": "\"",
-          "end": "\"",
+          "end": "\"|^(?=\\s*(?:(?:public|pub|private|internal|protected|async|unsafe|pure)\\s+)*(?:let|fn\\*?|type|mount|module|implement|theorem|lemma|axiom|corollary)\\s+[\\p{L}\\p{Nl}_])",
           "beginCaptures": {
             "0": { "name": "punctuation.definition.string.begin.verum" }
           },
@@ -692,33 +776,54 @@
             "0": { "name": "punctuation.definition.string.end.verum" }
           },
           "patterns": [
-            {
-              "name": "constant.character.escape.verum",
-              "match": "\\\\[nrt0abfv\\\\\"']"
-            },
-            {
-              "name": "constant.character.escape.hex.verum",
-              "match": "\\\\x[0-9a-fA-F]{2}"
-            },
-            {
-              "name": "constant.character.escape.unicode.verum",
-              "match": "\\\\u\\{[0-9a-fA-F]+\\}"
-            }
+            { "include": "#escapes" }
           ]
+        }
+      ]
+    },
+    "escapes": {
+      "patterns": [
+        {
+          "name": "constant.character.escape.verum",
+          "match": "\\\\[nrt0abfv\\\\\"']"
+        },
+        {
+          "name": "constant.character.escape.hex.verum",
+          "match": "\\\\x[0-9a-fA-F]{2}"
+        },
+        {
+          "name": "constant.character.escape.unicode.verum",
+          "match": "\\\\u\\{[0-9a-fA-F]+\\}"
         }
       ]
     },
     "chars": {
       "patterns": [
         {
+          "name": "string.quoted.byte-char.verum",
+          "match": "\\bb'(?:[^'\\\\]|\\\\[nrt0\\\\\"']|\\\\x[0-9a-fA-F]{2})'"
+        },
+        {
           "comment": "Character literal",
           "name": "string.quoted.single.verum",
           "match": "'(?:[^'\\\\]|\\\\[nrt0abfv\\\\\"']|\\\\x[0-9a-fA-F]{2}|\\\\u\\{[0-9a-fA-F]+\\})'"
+        },
+        {
+          "name": "entity.name.type.lifetime.verum",
+          "match": "'[\\p{L}\\p{Nl}_]\\w*\\b"
         }
       ]
     },
     "numbers": {
       "patterns": [
+        {
+          "name": "constant.numeric.hexfloat.verum",
+          "match": "\\b0[xX][0-9a-fA-F][0-9a-fA-F_]*(?:\\.[0-9a-fA-F][0-9a-fA-F_]*)?[pP][+-]?[0-9][0-9_]*(?:_f(?:32|64))?\\b"
+        },
+        {
+          "name": "constant.numeric.float.verum",
+          "match": "\\b[0-9][0-9_]*[eE][+-]?[0-9][0-9_]*(?:f32|f64)?\\b"
+        },
         {
           "comment": "Float with exponent",
           "name": "constant.numeric.float.verum",
@@ -727,17 +832,17 @@
         {
           "comment": "Hexadecimal",
           "name": "constant.numeric.hex.verum",
-          "match": "\\b0x[0-9a-fA-F][0-9a-fA-F_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
+          "match": "\\b0[xX][0-9a-fA-F][0-9a-fA-F_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
         },
         {
           "comment": "Binary",
           "name": "constant.numeric.binary.verum",
-          "match": "\\b0b[01][01_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
+          "match": "\\b0[bB][01][01_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
         },
         {
           "comment": "Octal",
           "name": "constant.numeric.octal.verum",
-          "match": "\\b0o[0-7][0-7_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
+          "match": "\\b0[oO][0-7][0-7_]*(i8|i16|i32|i64|i128|u8|u16|u32|u64|u128|isize|usize)?\\b"
         },
         {
           "comment": "Decimal integer",
@@ -794,6 +899,11 @@
           "match": "<<=|>>=|<<|>>"
         },
         {
+          "comment": "Reference sigil",
+          "name": "keyword.operator.reference.verum",
+          "match": "(?<![\\w\\]\\)])&(?=[\\w\\[(])"
+        },
+        {
           "comment": "Compound assignment",
           "name": "keyword.operator.assignment.compound.verum",
           "match": "\\+=|-=|\\*=|/=|%=|&=|\\|=|\\^="
@@ -812,35 +922,22 @@
           "comment": "Member access",
           "name": "keyword.operator.accessor.verum",
           "match": "\\."
-        },
-        {
-          "comment": "Reference sigil",
-          "name": "keyword.operator.reference.verum",
-          "match": "&"
         }
       ]
     },
     "functions": {
       "patterns": [
         {
-          "comment": "Function declaration: fn name(",
-          "match": "\\b(fn)\\s+([a-z_][a-zA-Z0-9_]*)",
-          "captures": {
-            "1": { "name": "keyword.other.reserved.verum" },
-            "2": { "name": "entity.name.function.definition.verum" }
-          }
+          "comment": "Built-in free functions (spec §5.2)",
+          "name": "support.function.builtin.verum",
+          "match": "\\b(print|println|eprint|eprintln|assert|assert_eq|assert_ne|panic|todo|unimplemented|unreachable|debug|drop|sizeof|alignof|len|join|spawn_scoped)\\b(?=\\s*\\()"
         },
         {
           "comment": "Function call: name(",
-          "match": "\\b([a-z_][a-zA-Z0-9_]*)\\s*(?=\\()",
+          "match": "\\b([\\p{L}\\p{Nl}_]\\w*)(?=\\s*\\()",
           "captures": {
             "1": { "name": "entity.name.function.verum" }
           }
-        },
-        {
-          "comment": "Built-in free functions (spec §5.2)",
-          "name": "support.function.builtin.verum",
-          "match": "\\b(print|println|eprint|eprintln|assert|assert_eq|assert_ne|panic|todo|unimplemented|unreachable|debug|drop|sizeof|alignof|typeof|len|join|spawn_scoped)\\b"
         }
       ]
     },

@@ -12,10 +12,10 @@
     { "open": "{", "close": "}", "notIn": ["string", "comment"] },
     { "open": "[", "close": "]", "notIn": ["string", "comment"] },
     { "open": "(", "close": ")", "notIn": ["string", "comment"] },
-    { "open": "\"", "close": "\"", "notIn": ["string"] },
+    { "open": "\"", "close": "\"", "notIn": ["string", "comment"] },
     { "open": "'", "close": "'", "notIn": ["string", "comment"] },
-    { "open": "/*", "close": " */", "notIn": ["string"] },
-    { "open": "/**", "close": " */", "notIn": ["string"] }
+    { "open": "/*", "close": " */", "notIn": ["string", "comment"] },
+    { "open": "/**", "close": " */", "notIn": ["string", "comment"] }
   ],
   "surroundingPairs": [
     ["{", "}"],
@@ -32,7 +32,7 @@
   ],
   "folding": {
     "markers": {
-      "start": "^\\s*//\\s*#?region\\b|^\\s*(?:public\\s+|internal\\s+|protected\\s+)?(?:fn|type|protocol|module|implement|context|theorem|lemma|proof|tactic|nursery|select)\\b",
+      "start": "^\\s*//\\s*#?region\\b",
       "end": "^\\s*//\\s*#?endregion\\b"
     },
     "offSide": false
@@ -64,36 +64,36 @@
       "action": { "indent": "none", "removeText": 1 }
     },
     {
-      "beforeText": "^.*\\{[^}\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\{\\s*(?://.*)?$",
       "afterText": "^\\s*\\}",
       "action": { "indent": "indentOutdent" }
     },
     {
-      "beforeText": "^.*\\{[^}\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\{\\s*(?://.*)?$",
       "action": { "indent": "indent" }
     },
     {
-      "beforeText": "^.*\\[[^\\]\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\[\\s*(?://.*)?$",
       "afterText": "^\\s*\\]",
       "action": { "indent": "indentOutdent" }
     },
     {
-      "beforeText": "^.*\\[[^\\]\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\[\\s*(?://.*)?$",
       "action": { "indent": "indent" }
     },
     {
-      "beforeText": "^.*\\([^)\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\(\\s*(?://.*)?$",
       "afterText": "^\\s*\\)",
       "action": { "indent": "indentOutdent" }
     },
     {
-      "beforeText": "^.*\\([^)\"'`]*$",
+      "beforeText": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*\\(\\s*(?://.*)?$",
       "action": { "indent": "indent" }
     }
   ],
   "indentationRules": {
-    "increaseIndentPattern": "^((?!\\/\\/).)*(\\{[^}\"'`]*|\\([^)\"'`]*|\\[[^\\]\"'`]*)$",
-    "decreaseIndentPattern": "^((?!.*?\\/\\*).*\\*/)?\\s*[\\}\\]\\)].*$"
+    "increaseIndentPattern": "^(?:[^/\"'\\n]|/(?![/*])|\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)')*[{[(]\\s*(?://.*)?$",
+    "decreaseIndentPattern": "^\\s*[}\\])]"
   },
   "wordPattern": "(-?\\d*\\.\\d\\w*)|([^\\`\\~\\!\\@\\#\\%\\^\\&\\*\\(\\)\\-\\=\\+\\[\\{\\]\\}\\\\\\|\\;\\:\\'\\\"\\,\\.\\<\\>\\/\\?\\s]+)",
   "autoCloseBefore": ";:.,=}])>` \n\t"

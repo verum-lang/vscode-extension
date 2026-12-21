@@ -1,18 +1,18 @@
 {
   "name": "verum-language",
   "displayName": "Verum Language Support",
-  "description": "Language support for Verum with refinement type validation, CBGR profiling, and LSP integration",
-  "version": "0.3.0",
+  "description": "Verum editing, script and project tasks, semantic highlighting, diagnostics, language server and debugger integration.",
+  "version": "0.4.0",
   "publisher": "MaxSereda",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/verum-lang/verum"
+    "url": "https://github.com/verum-lang/vscode-extension"
   },
   "icon": "icons/verum.png",
   "engines": {
-    "vscode": "^1.144.0",
-    "node": "^22.13.0 || >=24"
+    "vscode": "^1.150.0",
+    "node": ">=24.5.0"
   },
   "categories": [
     "Programming Languages",
@@ -29,9 +29,8 @@
   ],
   "activationEvents": [
     "onLanguage:verum",
-    "workspaceContains:**/verum.toml",
-    "workspaceContains:**/*.vr",
-    "onDebug"
+    "onDebugResolve:verum",
+    "onTaskType:verum"
   ],
   "main": "./out/extension.js",
   "contributes": {
@@ -47,8 +46,8 @@
         ],
         "configuration": "./language-configuration.json",
         "icon": {
-          "light": "./icons/verum.png",
-          "dark": "./icons/verum.png"
+          "light": "./icons/verum-file-light.svg",
+          "dark": "./icons/verum-file-dark.svg"
         }
       }
     ],
@@ -60,82 +59,18 @@
         "embeddedLanguages": {
           "meta.embedded.block.sql": "sql",
           "meta.embedded.block.html": "html",
-          "meta.embedded.block.regex": "regex"
+          "meta.embedded.inline.verum": "verum",
+          "meta.embedded.block.json": "json",
+          "meta.embedded.block.jsonc": "jsonc",
+          "meta.embedded.block.yaml": "yaml",
+          "meta.embedded.block.xml": "xml",
+          "meta.embedded.block.css": "css",
+          "meta.embedded.block.lua": "lua",
+          "meta.embedded.block.shellscript": "shellscript"
         }
       }
     ],
-    "semanticTokenTypes": [
-      {
-        "id": "refinementType",
-        "description": "A refinement type constraint",
-        "superType": "type"
-      },
-      {
-        "id": "contextProvider",
-        "description": "A context provider (dependency injection)",
-        "superType": "class"
-      },
-      {
-        "id": "contextConsumer",
-        "description": "A context consumer (using clause)",
-        "superType": "variable"
-      },
-      {
-        "id": "protocol",
-        "description": "A protocol (trait/interface)",
-        "superType": "interface"
-      },
-      {
-        "id": "theorem",
-        "description": "A formal theorem declaration",
-        "superType": "function"
-      },
-      {
-        "id": "lemma",
-        "description": "A formal lemma declaration",
-        "superType": "function"
-      },
-      {
-        "id": "tactic",
-        "description": "A proof tactic",
-        "superType": "keyword"
-      },
-      {
-        "id": "cbgrReference",
-        "description": "A CBGR managed reference",
-        "superType": "variable"
-      },
-      {
-        "id": "checkedReference",
-        "description": "A compile-time verified reference",
-        "superType": "variable"
-      },
-      {
-        "id": "unsafeReference",
-        "description": "An unsafe raw reference",
-        "superType": "variable"
-      },
-      {
-        "id": "taggedLiteral",
-        "description": "A tagged literal (sql#, rx#, etc.)",
-        "superType": "string"
-      },
-      {
-        "id": "contractKeyword",
-        "description": "Contract keyword (requires, ensures, invariant)",
-        "superType": "keyword"
-      },
-      {
-        "id": "metaFunction",
-        "description": "A meta/compile-time function",
-        "superType": "function"
-      }
-    ],
     "semanticTokenModifiers": [
-      {
-        "id": "refinement",
-        "description": "Has refinement type constraint"
-      },
       {
         "id": "checked",
         "description": "Compile-time verified safe"
@@ -143,129 +78,19 @@
       {
         "id": "unsafe",
         "description": "Requires manual safety proof"
-      },
-      {
-        "id": "managed",
-        "description": "CBGR managed reference"
-      },
-      {
-        "id": "pure",
-        "description": "Pure function (no side effects)"
-      },
-      {
-        "id": "async",
-        "description": "Async function"
-      },
-      {
-        "id": "fallible",
-        "description": "May fail (returns Result)"
-      },
-      {
-        "id": "contextual",
-        "description": "Requires context injection"
-      },
-      {
-        "id": "verified",
-        "description": "Formally verified"
-      },
-      {
-        "id": "proof",
-        "description": "Part of proof term"
-      },
-      {
-        "id": "meta",
-        "description": "Compile-time/meta level"
-      },
-      {
-        "id": "linear",
-        "description": "Linear type (must be used exactly once)"
-      },
-      {
-        "id": "affine",
-        "description": "Affine type (must be used at most once)"
       }
     ],
     "semanticTokenScopes": [
       {
         "language": "verum",
         "scopes": {
-          "refinementType": [
-            "entity.name.type.refinement.verum"
+          "modifier.checked": [
+            "storage.modifier.checked.verum",
+            "storage.modifier"
           ],
-          "contextProvider": [
-            "entity.name.type.context.verum"
-          ],
-          "contextConsumer": [
-            "variable.other.context.verum"
-          ],
-          "protocol": [
-            "entity.name.type.protocol.verum"
-          ],
-          "theorem": [
-            "entity.name.function.theorem.verum"
-          ],
-          "lemma": [
-            "entity.name.function.lemma.verum"
-          ],
-          "tactic": [
-            "keyword.other.tactic.verum"
-          ],
-          "cbgrReference": [
-            "variable.other.managed.verum"
-          ],
-          "checkedReference": [
-            "variable.other.checked.verum"
-          ],
-          "unsafeReference": [
-            "variable.other.unsafe.verum"
-          ],
-          "taggedLiteral": [
-            "string.tagged.verum"
-          ],
-          "contractKeyword": [
-            "keyword.control.contract.verum"
-          ],
-          "metaFunction": [
-            "entity.name.function.meta.verum"
-          ],
-          "*.refinement": [
-            "meta.refinement.verum"
-          ],
-          "*.checked": [
-            "meta.checked.verum"
-          ],
-          "*.unsafe": [
-            "meta.unsafe.verum"
-          ],
-          "*.managed": [
-            "meta.managed.verum"
-          ],
-          "*.pure": [
-            "meta.pure.verum"
-          ],
-          "*.async": [
-            "meta.async.verum"
-          ],
-          "*.fallible": [
-            "meta.fallible.verum"
-          ],
-          "*.contextual": [
-            "meta.contextual.verum"
-          ],
-          "*.verified": [
-            "meta.verified.verum"
-          ],
-          "*.proof": [
-            "meta.proof.verum"
-          ],
-          "*.meta": [
-            "meta.compile-time.verum"
-          ],
-          "*.linear": [
-            "meta.linear.verum"
-          ],
-          "*.affine": [
-            "meta.affine.verum"
+          "modifier.unsafe": [
+            "storage.modifier.unsafe.verum",
+            "storage.modifier"
           ]
         }
       }
@@ -386,11 +211,14 @@
           "id": "verum.profileDashboard",
           "name": "Verum Profile",
           "type": "webview",
-          "visibility": "visible"
+          "visibility": "collapsed",
+          "when": "verum.hasSources"
         },
         {
           "id": "verum.architecture",
-          "name": "Verum Architecture"
+          "name": "Verum Architecture",
+          "when": "verum.hasSources",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -403,7 +231,13 @@
         "properties": {
           "task": {
             "type": "string",
-            "description": "The Verum task (build, run, test, check)"
+            "description": "The Verum task (build, run, test, check)",
+            "enum": [
+              "build",
+              "run",
+              "test",
+              "check"
+            ]
           },
           "file": {
             "type": "string",
@@ -456,14 +290,15 @@
         "verum.lsp.showInlayHints": {
           "type": "boolean",
           "default": true,
-          "description": "Show the language server's standard inlay hints"
+          "description": "Show the language server's standard inlay hints",
+          "scope": "resource"
         },
         "verum.lsp.diagnosticDelay": {
           "type": "number",
           "default": 200,
           "minimum": 0,
           "maximum": 2000,
-          "description": "Delay in milliseconds before refreshing architecture analysis while typing"
+          "description": "Delay in milliseconds before refreshing the Architecture view after edits."
         },
         "verum.lsp.smtSolver": {
           "type": "string",
@@ -526,7 +361,7 @@
         "verum.cbgr.enableProfiling": {
           "type": "boolean",
           "default": false,
-          "description": "Enable CBGR performance profiling (shows runtime overhead)"
+          "description": "Include detailed CBGR estimates from the language server."
         },
         "verum.cbgr.showOptimizationHints": {
           "type": "boolean",
@@ -576,12 +411,13 @@
         "verum.formatting.enable": {
           "type": "boolean",
           "default": true,
-          "description": "Enable format on save"
+          "description": "Enable formatting through the Verum language server. Use editor.formatOnSave to format when saving."
         },
         "verum.semanticHighlighting.enable": {
           "type": "boolean",
           "default": true,
-          "description": "Enable semantic syntax highlighting from LSP"
+          "description": "Enable semantic syntax highlighting from LSP",
+          "scope": "resource"
         },
         "verum.debug.defaultTier": {
           "type": "string",
@@ -602,96 +438,96 @@
     "commands": [
       {
         "command": "verum.promoteToChecked",
-        "title": "Verum: Promote to &checked Reference",
+        "title": "Promote to &checked Reference",
         "category": "Verum"
       },
       {
         "command": "verum.addRuntimeCheck",
-        "title": "Verum: Add Runtime Check (Result<T, E>)",
+        "title": "Show Quick Fixes",
         "category": "Verum"
       },
       {
         "command": "verum.inferRefinement",
-        "title": "Verum: Infer Refinement Type",
+        "title": "Infer Refinement Type",
         "category": "Verum"
       },
       {
         "command": "verum.validateRefinementAtCursor",
-        "title": "Verum: Validate Refinement at Cursor",
+        "title": "Validate Refinement at Cursor",
         "category": "Verum"
       },
       {
         "command": "verum.showVerificationProfile",
-        "title": "Verum: Show Verification Performance Profile",
+        "title": "Show Verification Timing Availability",
         "category": "Verum"
       },
       {
         "command": "verum.showCbgrProfile",
-        "title": "Verum: Show CBGR Performance Profile",
+        "title": "Show CBGR Performance Profile",
         "category": "Verum"
       },
       {
         "command": "verum.restartLanguageServer",
-        "title": "Verum: Restart Language Server",
+        "title": "Restart Language Server",
         "category": "Verum"
       },
       {
         "command": "verum.openProfile",
-        "title": "Verum: Open Profile Dashboard",
+        "title": "Open Profile Dashboard",
         "category": "Verum"
       },
       {
         "command": "verum.profileCurrentFile",
-        "title": "Verum: Profile Current File",
+        "title": "Profile Current File",
         "category": "Verum",
         "icon": "$(graph-line)"
       },
       {
         "command": "verum.runFile",
-        "title": "Verum: Run Current File",
+        "title": "Run Current File",
         "category": "Verum",
         "icon": "$(play)"
       },
       {
         "command": "verum.runTest",
-        "title": "Verum: Run Test",
+        "title": "Run Test",
         "category": "Verum",
         "icon": "$(beaker)"
       },
       {
         "command": "verum.showEscapeAnalysis",
-        "title": "Verum: Show Escape Analysis",
+        "title": "Show Escape Analysis",
         "category": "Verum",
         "icon": "$(graph)"
       },
       {
         "command": "verum.showTypeHierarchy",
-        "title": "Verum: Show Type Hierarchy",
+        "title": "Show Type Hierarchy",
         "category": "Verum"
       },
       {
         "command": "verum.formatDocument",
-        "title": "Verum: Format Document",
+        "title": "Format Document",
         "category": "Verum"
       },
       {
         "command": "verum.findReferences",
-        "title": "Verum: Find All References",
+        "title": "Find All References",
         "category": "Verum"
       },
       {
         "command": "verum.showImplementations",
-        "title": "Verum: Show Implementations",
+        "title": "Show Implementations",
         "category": "Verum"
       },
       {
         "command": "verum.showServerStatus",
-        "title": "Verum: Show Language Server Status",
+        "title": "Show Language Server Status",
         "category": "Verum"
       },
       {
         "command": "verum.showArchitecture",
-        "title": "Verum: Show Architecture",
+        "title": "Show Architecture",
         "category": "Verum"
       }
     ],
@@ -742,12 +578,6 @@
         "command": "verum.runFile",
         "key": "ctrl+shift+r",
         "mac": "cmd+shift+r",
-        "when": "editorTextFocus && editorLangId == verum"
-      },
-      {
-        "command": "verum.formatDocument",
-        "key": "ctrl+shift+f",
-        "mac": "cmd+shift+f",
         "when": "editorTextFocus && editorLangId == verum"
       }
     ],
@@ -854,30 +684,34 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./ && node esbuild.js --production",
-    "watch": "tsc -watch -p ./",
-    "build": "npm run compile && npm run package",
-    "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src tests",
+    "compile": "npm run compile:ts && node esbuild.js --production",
+    "watch": "npm run compile:ts -- --watch",
+    "build": "npm run package",
+    "pretest": "npm run compile && npm run lint && npm run test:unit",
+    "lint": "eslint src tests --max-warnings=0",
     "test": "node ./out/test/runTest.js",
     "package": "vsce package --no-dependencies",
-    "publish": "vsce publish",
-    "test:unit": "vitest run"
+    "publish": "vsce publish --no-dependencies",
+    "test:unit": "vitest run",
+    "compile:ts": "node node_modules/typescript-compiler/bin/tsc -p ./",
+    "test:lsp": "node ./out/test/runTest.js --require-server"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^24.19.2",
-    "@types/vscode": "^1.144.0",
-    "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^4.1.0",
+    "@types/node": "^26.6.12",
+    "@types/vscode": "^1.150.0",
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "eslint": "^10.14.0",
-    "globals": "^17.13.0",
-    "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.1",
-    "vitest": "^5.0.5"
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "typescript-compiler": "npm:typescript@^7.1.2",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
   },
   "dependencies": {
-    "vscode-languageclient": "^11.0.0"
+    "vscode-languageclient": "^12.0.0"
   }
 }
