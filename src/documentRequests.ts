@@ -9,7 +9,7 @@ interface Request<T> {
 
 // Several providers can ask for the same document before the first reply.
 // Each caller owns only its subscription, not the shared LSP cancellation.
-export class HighlightRequests<Key extends object, T> {
+export class DocumentRequests<Key, T> {
     private readonly active = new Map<Key, Request<T>>();
 
     cancel(key: Key): void {

@@ -15,7 +15,8 @@ import {
     InlayHintRequest,
 } from 'vscode-languageclient/node';
 
-import { HighlightRequests } from './highlightRequests';
+import { DocumentRequests } from './documentRequests';
+import { isStdlibDocument, navigationOptions, readOnlyMiddleware, StdlibSources, stdlibRequest, stdlibScheme } from './stdlibSource';
 import { SessionController, Session } from './session';
 import { applyTokenEdits, invalidToken, symbolTokens, TokenHistory } from './highlighting';
 import { DashboardWebviewProvider, ProfileData, profileSummary } from './dashboardWebview';
@@ -140,9 +141,10 @@ let architecture: ArchitectureProvider | undefined;
 // ---------------------------------------------------------------------------
 
 let controller: SessionController<Session>;
+const stdlib = new StdlibSources();
 const tokenHistory = new TokenHistory<vscode.TextDocument>();
 let tokenRefresh: vscode.Disposable | undefined;
-const highlights = new HighlightRequests<vscode.TextDocument, vscode.SemanticTokens | null | undefined>();
+const highlights = new DocumentRequests<vscode.TextDocument, vscode.SemanticTokens | null | undefined>();
 function resetHighlights(): void {
     highlights.clear();
     tokenHistory.clear();
@@ -186,6 +188,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     controller = new SessionController(createSession, reportServerError);
     context.subscriptions.push(
         architecture,
+        stdlib,
+        vscode.workspace.registerTextDocumentContentProvider(stdlibScheme, stdlib),
         vscode.workspace.onDidChangeConfiguration(configurationChanged),
         vscode.window.onDidChangeActiveTextEditor(resetEditor),
         vscode.workspace.onDidCloseTextDocument(doc => {
@@ -211,6 +215,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     const showViews = () => vscode.commands.executeCommand('setContext', 'verum.hasSources', sources.size > 0);
     context.subscriptions.push(
         vscode.workspace.onDidOpenTextDocument(doc => {
+            if (isStdlibDocument(doc) && doc.languageId !== 'verum') {
+                // Respect the SDK language even with a custom *.vr file association.
+                void vscode.languages.setTextDocumentLanguage(doc, 'verum').then(undefined,
+                    error => { if (!doc.isClosed) { outputChannel.warn(String(error)); } });
+                return;
+            }
             if (doc.languageId !== 'verum') { return; }
             sources.add(doc);
             if (sources.size === 1) { void showViews(); }
@@ -379,13 +389,14 @@ function createSession(): Session | undefined {
     const initial = serverOptions();
     const watcher = vscode.workspace.createFileSystemWatcher('**/{*.vr,Verum.toml,verum.toml}');
     const clientOptions: LanguageClientOptions = {
-        documentSelector: [{ scheme: 'file', language: 'verum' }],
+        ...navigationOptions,
         synchronize: { fileEvents: watcher },
         outputChannel,
         traceOutputChannel: outputChannel,
         revealOutputChannelOn: RevealOutputChannelOn.Never,
-        initializationOptions: initial,
+        initializationOptions: { ...initial, verumStdlibSource: true },
         middleware: {
+            ...readOnlyMiddleware,
             // Verum publishes compiler findings and saved-file lint for all
             // affected documents. Pulling the compiler projection again on
             // every keypress repeats project analysis and duplicates errors.
@@ -414,12 +425,13 @@ function createSession(): Session | undefined {
                 vscode.workspace.getConfiguration('verum.lsp', doc.uri).get('showInlayHints', true)
                     ? next(doc, range, token) : [],
             provideDocumentFormattingEdits: (doc, options, token, next) =>
-                vscode.workspace.getConfiguration('verum.formatting', doc.uri).get('enable', true)
+                !isStdlibDocument(doc) && vscode.workspace.getConfiguration('verum.formatting', doc.uri).get('enable', true)
                     ? next(doc, options, token) : [],
             provideDocumentRangeFormattingEdits: (doc, range, options, token, next) =>
-                vscode.workspace.getConfiguration('verum.formatting', doc.uri).get('enable', true)
+                !isStdlibDocument(doc) && vscode.workspace.getConfiguration('verum.formatting', doc.uri).get('enable', true)
                     ? next(doc, range, options, token) : [],
             provideCodeLenses: async (doc, token, next) => {
+                if (isStdlibDocument(doc)) { return []; }
                 const lenses = vscode.workspace.getConfiguration('verum.codeLens', doc.uri);
                 if (!lenses.get('enable', true)) { return []; }
                 return (await next(doc, token))?.filter(lens => {
@@ -445,6 +457,11 @@ function createSession(): Session | undefined {
     const state = server.onDidChangeState(({ newState }) => {
         if (server !== client) { return; }
         statusBarItem.command = 'verum.showServerStatus';
+        // Both automatic crash recovery and a manual server replacement
+        // invalidate in-flight source reads from the previous connection.
+        stdlib.connect(newState === State.Running
+            ? (uri, token) => server.sendRequest<unknown>(stdlibRequest, { uri }, token)
+            : undefined);
         switch (newState) {
             case State.Running:
                 statusBarItem.text = '$(check) Verum';
@@ -473,6 +490,7 @@ function createSession(): Session | undefined {
         },
         async dispose() {
             client = undefined;
+            stdlib.connect();
             pendingProfile?.cancel();
             state.dispose();
             stopHighlights();
@@ -570,7 +588,7 @@ function makeTask(definition: vscode.TaskDefinition, folder: vscode.WorkspaceFol
                   name: string): vscode.Task | undefined {
     const { task, file, args = [] } = definition;
     if (definition.type !== 'verum' || !taskNames.includes(task) ||
-        (file !== undefined && typeof file !== 'string') ||
+        (file !== undefined && (typeof file !== 'string' || /^verum-stdlib:/i.test(file))) ||
         !Array.isArray(args) || args.some(value => typeof value !== 'string')) { return; }
     const cli = vscode.workspace.getConfiguration('verum.lsp', folder?.uri).get<string>('serverPath') || 'verum';
     // The CLI test subcommand discovers tests from the project. It has no
@@ -793,6 +811,8 @@ function registerCommands(context: vscode.ExtensionContext): void {
     });
 
     register('verum.formatDocument', async () => {
+        const doc = vscode.window.activeTextEditor?.document;
+        if (doc && isStdlibDocument(doc)) { return; }
         await vscode.commands.executeCommand(
             'editor.action.formatDocument',
         );
@@ -848,6 +868,8 @@ function registerCommands(context: vscode.ExtensionContext): void {
     });
 
     register('verum.addRuntimeCheck', async () => {
+        const doc = vscode.window.activeTextEditor?.document;
+        if (doc && isStdlibDocument(doc)) { return; }
         await vscode.commands.executeCommand('editor.action.codeAction', { kind: 'quickfix' });
     });
 

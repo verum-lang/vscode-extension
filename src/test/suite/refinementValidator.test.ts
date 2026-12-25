@@ -150,4 +150,82 @@ describe('Verum documents', () => {
             await rm(temp, { recursive: true, force: true });
         }
     });
+
+    if (process.env.VERUM_TEST_LEGACY !== '1') {
+        it('opens a definition and follows a nested location in the exact SDK after restart', async () => {
+            const options = vscode.workspace.getConfiguration('verum.lsp');
+            const target = vscode.ConfigurationTarget.Global;
+            const temp = await mkdtemp(path.join(tmpdir(), 'verum-sdk-'));
+            const file = vscode.Uri.file(path.join(temp, 'probe.vr'));
+            type Result = (vscode.Location | vscode.LocationLink)[];
+            const definitions = async (uri: vscode.Uri, position: vscode.Position) =>
+                vscode.commands.executeCommand<Result>('vscode.executeDefinitionProvider', uri, position);
+            type SymbolName = 'RoundingMode' | 'HalfEven' | 'Truncate';
+            const definition = async (doc: vscode.TextDocument, usage: RegExp, word: SymbolName) => {
+                // Probe the selected token within a code expression, never its first
+                // mention in the SDK comments or the qualifier before the dot.
+                const expression = usage.exec(doc.getText());
+                assert.ok(expression && expression[0].includes(word), 'Missing code reference to ' + word);
+                const position = doc.positionAt(expression.index + expression[0].indexOf(word));
+                const links = await waitFor('definition of ' + word, () => definitions(doc.uri, position),
+                    items => !!items?.length);
+                const link = links[0];
+                const to = 'targetUri' in link ? link.targetUri : link.uri;
+                const range = 'targetUri' in link ? link.targetSelectionRange ?? link.targetRange : link.range;
+                assert.equal(to.scheme, 'verum-stdlib');
+                assert.match(to.authority, /^[a-f0-9]{64}$/);
+                assert.equal(to.path, '/core/text/numeric/decimal.vr');
+                const opened = await vscode.workspace.openTextDocument(to);
+                assert.equal(opened.languageId, 'verum');
+                assert.equal(opened.getText(range), word, 'Wrong definition selection for ' + word);
+                const declaration = /^public type RoundingMode is\b[^;]*;/m.exec(opened.getText());
+                assert.ok(declaration, 'Missing RoundingMode declaration in the SDK');
+                const member = {
+                    RoundingMode: /^public type RoundingMode is\b/,
+                    HalfEven: /^[ \t]*HalfEven[ \t]*\r?$/m,
+                    Truncate: /^[ \t]*\|[ \t]*Truncate;/m,
+                }[word].exec(declaration[0]);
+                assert.ok(member, 'Missing declaration of ' + word);
+                const start = declaration.index + member.index + member[0].indexOf(word);
+                const expected = new vscode.Range(opened.positionAt(start), opened.positionAt(start + word.length));
+                assert.ok(range.isEqual(expected), 'Expected the declaration of ' + word + ', not another occurrence');
+                assert.equal(opened.isDirty, false);
+
+                const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+                    'vscode.executeHoverProvider', doc.uri, position);
+                const markdown = hovers.flatMap(hover => hover.contents).filter(
+                    (part): part is vscode.MarkdownString => part instanceof vscode.MarkdownString);
+                const matchesSymbol = markdown.some(part => word === 'RoundingMode'
+                    ? part.value.includes(word) && part.value.includes('Rounding policy for')
+                    : /^```verum\r?\n([^\r\n]+)\r?\n```/m.exec(part.value)?.[1] === word);
+                assert.ok(matchesSymbol, 'Unexpected hover for ' + word + ': ' + markdown.map(part => part.value).join('\n'));
+                assert.ok(markdown.every(part => !part.isTrusted && !part.supportHtml));
+                return opened;
+            };
+            try {
+                await writeFile(file.fsPath, 'mount core.text.numeric.decimal.{RoundingMode};\n' +
+                    'fn policy() -> RoundingMode { RoundingMode.HalfEven }\n');
+                await options.update('serverPath', binary, target);
+                await options.update('enable', true, target);
+                const doc = await vscode.workspace.openTextDocument(file);
+                const stdlib = await definition(doc, /^mount .*\{RoundingMode\};/m, 'RoundingMode');
+                const result = await definition(doc, /^fn policy\(\) -> RoundingMode/m, 'RoundingMode');
+                assert.equal(result.uri.toString(), stdlib.uri.toString());
+                const halfEven = await definition(doc, /^fn policy.*\{ RoundingMode\.HalfEven \}/m, 'HalfEven');
+                assert.equal(halfEven.uri.toString(), stdlib.uri.toString());
+                const editor = await vscode.window.showTextDocument(stdlib, { preview: true });
+                assert.equal(editor.document.uri.toString(), stdlib.uri.toString());
+                await vscode.commands.executeCommand('verum.restartLanguageServer');
+                for (const word of ['RoundingMode', 'Truncate'] as const) {
+                    const nested = await definition(stdlib, /^[ \t]*RoundingMode\.Truncate =>/m, word);
+                    assert.equal(nested.uri.toString(), stdlib.uri.toString());
+                }
+            } finally {
+                await options.update('enable', false, target);
+                await options.update('serverPath', undefined, target);
+                await vscode.commands.executeCommand('workbench.action.closeActiveEditor');
+                await rm(temp, { recursive: true, force: true });
+            }
+        });
+    }
 });

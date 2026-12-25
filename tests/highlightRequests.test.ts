@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CancellationTokenSource } from 'vscode';
-import { HighlightRequests } from '../src/highlightRequests';
+import { DocumentRequests } from '../src/documentRequests';
 import { symbolTokens, TokenHistory } from '../src/highlighting';
 
 describe('semantic requests during typing', () => {
     it('shares a full result while allowing one consumer to cancel independently', async () => {
-        const requests = new HighlightRequests<object, number>();
+        const requests = new DocumentRequests<object, number>();
         const doc = {};
         const first = new CancellationTokenSource(), second = new CancellationTokenSource();
         const load = vi.fn(async token => token.isCancellationRequested ? -1 : 17);
@@ -19,7 +19,7 @@ describe('semantic requests during typing', () => {
     });
 
     it('cancels the wire request after the last reader leaves and allows an immediate retry', async () => {
-        const requests = new HighlightRequests<object, number>();
+        const requests = new DocumentRequests<object, number>();
         const doc = {};
         const a = new CancellationTokenSource(), b = new CancellationTokenSource();
         const reply = Promise.withResolvers<number>();
@@ -40,7 +40,7 @@ describe('semantic requests during typing', () => {
     });
 
     it('disposes subscriptions even when the server never settles a cancelled request', async () => {
-        const requests = new HighlightRequests<object, number>();
+        const requests = new DocumentRequests<object, number>();
         const doc = {}, unsubscribe = vi.fn();
         const token = { isCancellationRequested: false, onCancellationRequested: () => ({ dispose: unsubscribe }) };
         const pending = requests.run(doc, 1, token, () => new Promise(() => {}));
@@ -51,7 +51,7 @@ describe('semantic requests during typing', () => {
     });
 
     it('does not let a late result replace newer work, even across a restart', async () => {
-        const requests = new HighlightRequests<object, number>();
+        const requests = new DocumentRequests<object, number>();
         const doc = {}, other = {};
         const token = new CancellationTokenSource().token;
         const old = Promise.withResolvers<number>(), newer = Promise.withResolvers<number>();
@@ -69,7 +69,7 @@ describe('semantic requests during typing', () => {
     });
 
     it('recovers from a failed request and never treats an old delta base as current', async () => {
-        const requests = new HighlightRequests<object, number>();
+        const requests = new DocumentRequests<object, number>();
         const doc = {}, token = new CancellationTokenSource().token;
         await expect(requests.run(doc, 5, token, async () => { throw Error('disconnected'); }))
             .rejects.toThrow('disconnected');

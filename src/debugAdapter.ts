@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { isStdlibDocument } from './stdlibSource';
 
 /**
  * Resolves the path to the verum CLI executable used for the DAP server.
@@ -29,9 +30,14 @@ export class VerumDebugConfigurationProvider implements vscode.DebugConfiguratio
         config: vscode.DebugConfiguration,
         _token?: vscode.CancellationToken,
     ): vscode.ProviderResult<vscode.DebugConfiguration> {
+        const editor = vscode.window.activeTextEditor;
+        if ((editor && isStdlibDocument(editor.document) && (!config.program || config.program === '${file}')) ||
+            (typeof config.program === 'string' && /^verum-stdlib:/i.test(config.program))) {
+            void vscode.window.showInformationMessage('Open a workspace program to debug. Standard library previews are read-only.');
+            return undefined;
+        }
         // If launch.json is missing or empty, provide a default config
         if (!config.type && !config.request && !config.name) {
-            const editor = vscode.window.activeTextEditor;
             if (editor && editor.document.languageId === 'verum') {
                 config.type = 'verum';
                 config.name = 'Debug Verum Program';
